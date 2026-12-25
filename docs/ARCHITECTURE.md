@@ -76,6 +76,11 @@ They exist only for the eyes: the sim knows nothing about them, so they can neve
 - **Mirrors run as a prepass** (`src/render/prepass.ts`), never inside `onBeforeRender`: nesting doubled shader lookups every frame.
 - **Layers:** 0 is everything, 1 is the sideline family (seen by the game camera only, not by mirrors), 2 is shadow-only shapes, which no
   camera may enable.
+- **Nothing that stands still costs anything.** Courts are frozen once built (`settle()` in `src/courts/view.ts`): a part that moves, turns or
+  scales needs `userData.moves = true`. Bystanders set `userData.still = false` after moving and are skipped otherwise.
+- **One skeleton per person**, shared by body and head, uploaded once per frame and only if it moved. The bones are hidden from the render
+  passes; whoever hangs something in a hand makes `rig.bones.root` visible for that time (the pose director does).
+- People are drawn grouped by part to save shader switches: add a new or renamed head mesh to `PARTS` in `src/render/renderer.ts`.
 - New unskinned shadow casters need `customDepthMaterial = plainDepth` from `prepass.ts`.
 - Sideline family use low-detail models, update at half rate and cast shadows only on `high`. Actors and courts are pooled between matches.
 - Budget: 160 draw calls on `high`, 120 on `medium`, 90 on `low` for 1 on 1 with the sideline full. Static court parts are merged.

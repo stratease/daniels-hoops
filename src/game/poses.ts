@@ -50,7 +50,7 @@ export class PoseDirector {
   start(who: Poser, id: PoseId, place: Place, side: -1 | 1 = 1, slot = place === 'side' ? SLOT.side : SLOT.court, quiet = false) {
     this.stop(who); let mute = false;
     if (place === 'court' && this.talking(slot)) { slot = SLOT.court2; mute = this.talking(slot); }   // two may talk at once, a third only acts
-    const def = pose(id), rate = place === 'court' ? Math.min(1.7, Math.max(1, def.dur / COURT_TIME)) : 1;
+    const def = pose(id), rate = place === 'court' ? Math.min(1.7, Math.max(1, def.dur / COURT_TIME)) : slot < SLOT.court || place === 'side' ? 1 : 1.25;   // the winners have to come to the point before the scores appear
     const items = (def.props ?? []).map(use => ({ use, prop: this.take(use.id), on: false, done: false, scale: use.size ?? 1 }));
     this.runs.push({ who, id, def, place, items, t: 0, at: -1, rate, slot, side, said: mute, hush: mute, quiet, fx: [], tip: new Float64Array(8).fill(NaN), wall: 0 }); who.anim.pose(id, rate);
   }
@@ -60,7 +60,7 @@ export class PoseDirector {
   later(who: Poser, when: PoseWhen, t: number, ready: () => boolean, side: -1 | 1) { this.queue.push({ who, when, t, ready, side }); }
   stop(who: Poser) { const i = this.runs.findIndex(r => r.who === who); if (i >= 0) { who.anim.pose(null); this.end(i); } }
   /** Everything away at once: a cut to a replay, a new screen, a new match. */
-  clear() { for (let i = this.runs.length - 1; i >= 0; i--) { this.runs[i].who.anim.pose(null); this.end(i); } for (const f of this.flying) this.give(f.prop); this.flying.length = this.queue.length = 0; this.stageWho[0] = this.stageWho[1] = null; }
+  clear() { this.partyT = 0.7; for (let i = this.runs.length - 1; i >= 0; i--) { this.runs[i].who.anim.pose(null); this.end(i); } for (const f of this.flying) this.give(f.prop); this.flying.length = this.queue.length = 0; this.stageWho[0] = this.stageWho[1] = null; }
 
   // ---------- props ----------
   private take(id: PropId): HandProp { const p = this.free.get(id)?.pop() ?? createHandProp(id); p.mesh.visible = false; p.mesh.frustumCulled = false; return p; }
@@ -105,7 +105,8 @@ export class PoseDirector {
   update(dt: number, project: (p: { x: number; y: number; z: number }) => { x: number; y: number; behind: boolean }) {
     for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; q.t -= dt; if (q.t < -2.2) this.queue.splice(i, 1); else if (q.t <= 0 && q.ready()) { this.queue.splice(i, 1); if (!this.busy(q.who)) this.cheer(q.who, q.when, q.side); } }
     for (let i = this.runs.length - 1; i >= 0; i--) {
-      const r = this.runs[i], t = r.who.anim.poseT, d = r.def, o = r.who.model.object; r.wall += dt; if (t < 0 || r.wall > d.dur + 3) { this.end(i); continue; }
+      const r = this.runs[i], t = r.who.anim.poseT, d = r.def, o = r.who.model.object; r.wall += dt; if (r.place === 'side' && !o.visible) { r.who.anim.pose(null); this.end(i); continue; }   // out of view: nobody animates them, so the pose would hang
+      if (t < 0 || r.wall > d.dur + 3) { this.end(i); continue; }
       r.at = t; const from = r.t; r.t = t;
       for (const it of r.items) {
         const u = it.use; if (it.done || t < u.from) continue; const grow = u.throw ? pop((t - u.from) / GROW) : pop((t - u.from) / GROW) * (1 - ease((t - u.to + GROW) / GROW));
@@ -146,10 +147,12 @@ export class PoseDirector {
   endCourt() { this.queue.length = 0; for (let i = this.runs.length - 1; i >= 0; i--) if (this.runs[i].place === 'court') { this.runs[i].who.anim.pose(null); this.end(i); } }
   /** After the last basket: the winners show off between their dances, the player of the match first and with words. */
   party(dt: number, actors: Poser[], s: MatchState) {
-    if ((this.partyT -= dt) > 0) return; this.partyT = 1.2 + Math.random(); const mvp = Math.max(0, s.mvp); let i = mvp;
+    if ((this.partyT -= dt) > 0) return; this.partyT = 0.1; const mvp = Math.max(0, s.mvp); let i = mvp;
     if (!actors[i] || this.busy(actors[i])) { i = -1; for (const p of s.players) if (p.team === s.winner && p.idx !== mvp && p.action === 'victory' && !this.busy(actors[p.idx])) i = p.idx; }
-    const p = s.players[i]; if (!p || p.action !== 'victory' || p.team !== s.winner) return; const id = this.pick(p.char, i === mvp ? 'select' : 'cheer'); if (id && !pose(id).path) { this.start(actors[i], id, 'stage', 1, i === mvp ? SLOT.court : SLOT.side, i !== mvp); this.partyT = i === mvp ? 0.4 : 1.5; }
+    const p = s.players[i]; if (!p || p.action !== 'victory' || p.team !== s.winner) return; const id = this.pick(p.char, i === mvp ? 'select' : 'cheer'); if (id && !pose(id).path) { this.start(actors[i], id, 'stage', 1, i === mvp ? SLOT.court : SLOT.side, i !== mvp); this.partyT = i === mvp ? 0.8 : 1.5 + Math.random(); }
   }
+  /** The result screen is up: people carry on, but nothing is written over the scores. */
+  silence() { this.words = false; for (const r of this.runs) if (r.said && !r.hush) { r.hush = true; this.ui.bubble(r.slot, null); } }
   sideSoon() { this.sideT = Math.min(this.sideT, 0.5); }
   /** Sideline life: now and then one of the bystanders in view does their thing. */
   side(dt: number, side: Poser[]) {

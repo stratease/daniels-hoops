@@ -113,10 +113,10 @@ export function buildSkinUpper(c: Ctx, o: { bibV: ((th: number) => number) | nul
   const armRad = (s: number, phi: number) => ph.arm(s, phi);
   const W = 1; const col = (k: number): RGB => [k, k, k];
   if (o.bibV) {
-    const bib = o.bibV; g = buildGrid(b, { nu, low: o.shoulders ? (q > 0.8 ? 5 : 4) : 1, top: q > 0.8 ? 5 : 4, hemV: () => (o.shoulders ? 0.42 : 0.7), topV: () => 1.355, hole: o.shoulders ? hole : { ...hole }, pos });
+    const bib = o.bibV; if (o.open) b.weigh = c.w.flank; g = buildGrid(b, { nu, low: o.shoulders ? (q > 0.8 ? 5 : 4) : 1, top: q > 0.8 ? 5 : 4, hemV: () => (o.shoulders ? 0.42 : 0.7), topV: () => 1.355, hole: o.shoulders ? hole : { ...hole }, pos });
     const p = emitPanels(b, g, ph.ring, { rects: null, layer: 0, wr: 0, col: col(W), ctx: c, ao: (th, V) => clamp(0.62 + (V - bib(th)) * 3.2, 0.5, 1) * (1 - 0.1 * gauss(V - 1.02, 0.03) * (Math.cos(th) > 0.5 ? 1 : 0)) * contact(pos(th, V)), mask: (th, V) => { if (V >= bib(th) - 0.09) return false; const h = o.open; if (!h) return true; // keep only what the armhole can show; below it one looks down along the ribs
       const t = Math.min(th, TAU - th), c = (V - (h.V0 + h.V1) / 2) / ((h.V1 - h.V0) / 2), s = (t - Math.PI / 2) / (h.hw * (1 - h.taper * clamp(c, -1, 1))); return Math.hypot(c, s) > (c < 0 ? 2.1 : 1.42); } });
-    void p;
+    void p; b.weigh = c.w.upper;
   }
   const m = b.mark(); const f = o.armFrom; const base = q > 0.8 ? [0.3, 0.5, 0.7, 0.88, 0.97, 1.05, 1.2, 1.42, 1.66, 1.86, 2] : [0.3, 0.5, 0.7, 0.88, 1, 1.12, 1.3, 1.55, 1.8, 2];
   const holeN = 2 * (2 * hc + nh);

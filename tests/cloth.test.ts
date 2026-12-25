@@ -57,10 +57,10 @@ describe('clothes', () => {
 
   test('cloth settles without jitter at 30, 60 and 144 frames per second', () => {
     for (const c of ['daddy', 'grandma', 'robert'] as CharId[]) { const m = dressed(c, 'signature'), rest: number[][] = [];
-      for (const fps of [30, 60, 144]) { m.springs.reset(); m.rig.bones.hips.position.y = m.rig.joints.hips[1]; m.object.position.set(0, 0, 0); let last: number[] = [], move = 0;
+      for (const fps of [30, 60, 144]) { m.springs.reset(); m.rig.bones.hips.position.y = m.rig.joints.hips[1]; m.object.position.set(0, 0, 0); let last: number[] = [], move = 0, broken = 0;
         for (let i = 0; i < fps * 3; i++) { const t = i / fps, k = Math.min(1, t); m.object.position.x = 4 * k; m.rig.bones.thighL.quaternion.setFromAxisAngle(v.set(1, 0, 0), -1.3 * Math.sin(Math.PI * k)); m.update(1 / fps);
-          const now = m.sk.hem.flatMap(b => [...b.quaternion.toArray(), ...b.position.toArray()]); for (const x of now) expect(Number.isFinite(x)).toBe(true); if (t > 2.4) move = Math.max(move, ...now.map((x, j) => Math.abs(x - last[j]))); last = now; }
-        expect(move * fps, `${c} still moving at ${fps}`).toBeLessThan(0.02); rest.push(last); }
+          const now = m.sk.hem.flatMap(b => [...b.quaternion.toArray(), ...b.position.toArray()]); if (!now.every(Number.isFinite)) broken++; if (t > 2.4) move = Math.max(move, ...now.map((x, j) => Math.abs(x - last[j]))); last = now; }
+        expect(broken, `${c} not a number at ${fps}`).toBe(0); expect(move * fps, `${c} still moving at ${fps}`).toBeLessThan(0.02); rest.push(last); }
       for (const r of rest) r.forEach((x, j) => expect(Math.abs(x - rest[0][j]), c).toBeLessThan(0.01)); }
   }, 30000);
 });

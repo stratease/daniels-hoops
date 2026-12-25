@@ -30,7 +30,7 @@ export function describe(e: GameEvent, s: MatchState, scoreTo = 0): Call | null 
     }
     case 'onFire': return { kind: 'fire', pri: 4, text: 'HEATING UP!', sub: `${nm(s, e.idx)} HAS ${Math.max(3, s.streak[e.idx] || 0)} IN A ROW`, team: s.players[e.idx].team, ms: 1250 };
     case 'whistle': return e.why === 'shotclock' ? { kind: 'clock', pri: 3, text: 'SHOT CLOCK!', sub: 'OTHER WAY', team: null, ms: 1000 } : e.why === 'start' && scoreTo ? { kind: 'go', pri: 1, text: 'LET\'S HOOP!', sub: `FIRST TO ${scoreTo}`, team: null, ms: 1100 } : null;
-    case 'gameOver': return { kind: 'over', pri: 9, text: 'THAT\'S GAME!', sub: '', team: e.winner, ms: 2300 };
+    case 'gameOver': return { kind: 'over', pri: 9, text: 'THAT\'S GAME!', sub: '', team: e.winner, ms: 1700 };
   }
   return null;
 }

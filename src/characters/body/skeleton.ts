@@ -65,12 +65,12 @@ export function weights(rig: Rig, bind: Bind, belly: { c: V3; r: number; k: numb
     W[BI.hips] += k * (1 - a); W[BI.spine] += k * a * (1 - c); W[BI.chest] += k * a * c * (1 - n); W[BI.neck] += k * a * c * n;
   };
   /** Torso, shoulders and whole arm. With `vest`, for sleeveless tops: the armhole hugs the ribs and the strap rides on the collarbone,
-   *  so a raised arm slides out of the hole instead of lifting its edge. */
-  const trunk = (vest: boolean): Weigh => (x, y, z, W) => {
+   *  so a raised arm slides out of the hole instead of lifting its edge. `y0`, `y1`: heights between which the shoulder starts to pull. */
+  const trunk = (vest: number, y0 = 0, y1 = 0): Weigh => (x, y, z, W) => {
     const R = x < 0, ax = Math.abs(x);
     // cloth low on the flank stays with the ribs; the underside of the arm lets go of them quickly so raised arms do not balloon
     const q = ax - 0.8 * sw + 0.2 * (y - shY); let A = sstep(-0.2 * sw, 0.42 * sw, q);
-    if (A > 0) { const rx = ax - arm[12], ry = y - arm[13], rz = z - arm[14], s = rx * arm[0] + ry * arm[1] + rz * arm[2], d2 = rx * rx + ry * ry + rz * rz - s * s; A *= Math.max(sstep(shY - T * 0.44, shY - T * 0.2, y), s > 0 ? sstep(0.13 * H, 0.09 * H, Math.sqrt(Math.max(0, d2))) : 0); if (vest) A *= VEST * sstep(shY - T * 0.16, shY + T * 0.02, y); }
+    if (A > 0) { const rx = ax - arm[12], ry = y - arm[13], rz = z - arm[14], s = rx * arm[0] + ry * arm[1] + rz * arm[2], d2 = rx * rx + ry * ry + rz * rz - s * s; A *= Math.max(sstep(shY - T * 0.44, shY - T * 0.2, y), s > 0 ? sstep(0.13 * H, 0.09 * H, Math.sqrt(Math.max(0, d2))) : 0); if (vest) A *= vest * sstep(y0, y1, y); }
     const B = R ? 'R' : 'L';
     let rest = 1;
     if (A > 0) {
@@ -95,7 +95,7 @@ export function weights(rig: Rig, bind: Bind, belly: { c: V3; r: number; k: numb
       spineChain(y, z, W, base * (1 - (bl > 0.01 ? bl : 0)));
     }
   };
-  const upper = trunk(false), vest = trunk(true);
+  const upper = trunk(0), vest = trunk(VEST, shY - T * 0.16, shY + T * 0.02), /** Bare skin beside a sleeveless top: the flank stays inside the shirt when the arm goes up. */ flank = trunk(1, shY - T * 0.34, shY - T * 0.1);
   const knee = J.shinL[1], ankle = J.footL[1], kn = H * 0.036;
   /** Hips and legs. */
   let kneeFront = 1, kneeBack = 1;
@@ -126,7 +126,7 @@ export function weights(rig: Rig, bind: Bind, belly: { c: V3; r: number; k: numb
   const hang = (ring: HemRing, base: Weigh): Weigh => {
     const tmp = new Float32Array(NB);
     return (x, y, z, W) => {
-      const g = sstep(ring.y + ring.len * 0.1, ring.y - ring.len * 0.5, y);
+      const g = sstep(ring.y + ring.len * 0.22, ring.y - ring.len * 0.2, y);
       if (g > 0) {
         let a = Math.atan2(x / ring.rx, (z - ring.z) / ring.rz) / TAU * 8; if (a < 0) a += 8;
         const i = Math.floor(a) % 8, f = a - Math.floor(a), fs = f * f * (3 - 2 * f) * 0.6 + f * 0.4;
@@ -136,5 +136,5 @@ export function weights(rig: Rig, bind: Bind, belly: { c: V3; r: number; k: numb
     };
   };
   const rigid = (n: XBone): Weigh => (x, y, z, W) => { W[BI[n]] = 1; };
-  return { upper, vest, lower, hang, rigid, kneeGrip, oneLeg };
+  return { upper, vest, flank, lower, hang, rigid, kneeGrip, oneLeg };
 }

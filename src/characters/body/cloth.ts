@@ -17,7 +17,7 @@ export interface Region { w: number; h: number; top: number; info: Record<string
 
 export interface Ctx {
   b: Builder; sk: Builder; ph: Phys; bind: Bind; w: ReturnType<typeof weights>; q: number; quality: Quality;
-  regions: Partial<Record<RectId, Region>>; hem: HemRing; seed: number; /** V of the shirt hem: bottoms stay tight above it. */ cover: number;
+  regions: Partial<Record<RectId, Region>>; hem: HemRing; seed: number; /** V of the shirt hem: bottoms stay tight above it. */ cover: number; /** Leg position where the lining of the shorts ends on the skin. */ shut?: number;
 }
 export const newBuilder = () => new Builder(NB);
 export const vd = (c: RGB, layer: number, wr = 0, at: [number, number] = PLAIN, s = 0, t = 0): VD => ({ u: at[0], v: at[1], s, t, layer, wr, c });

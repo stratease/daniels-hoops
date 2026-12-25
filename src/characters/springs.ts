@@ -56,7 +56,7 @@ export class Springs {
     const inv = 1 / Math.max(ring.len, 0.08 * H); let sx = lx * inv * feel.sway * (feel.wide ? 1 : 0.4), sz = lz * inv * feel.sway; const sm = Math.sqrt(sx * sx + sz * sz); if (sm > feel.cap) { sx *= feel.cap / sm; sz *= feel.cap / sm; } const lift = Math.min(feel.cap * 0.4, Math.max(0, ly * inv * feel.flare)), inMax = feel.wide ? -0.08 : -0.015;
     const floor = Math.min(0, object.matrixWorld.elements[13]) + 0.012 * H; this.leg(bones.thighL.quaternion, 1); this.leg(bones.thighR.quaternion, -1); const L = ring.len, cur = this.dir, vel = this.dvel, kk = 260 * feel.stiff, live = this.live, f = 1 - Math.exp(-dt * 26);
     // bent over with both knees up: the tail falls onto the seat instead of standing out behind like a board
-    const bend = Math.min(1, Math.max(0, (Math.min(LL.y, LR.y) + 0.65) / 0.5)) * TAIL;
+    const bend = Math.min(1, Math.max(0, (Math.min(LL.y, LR.y) + 0.65) / 0.5)) * TAIL * H / L;
     for (let k = 0; k < 8; k++) {
       const p = this.piv[k], o = k * 3; const out = -bend * Math.min(1, Math.max(0, (e[1] * p.dx + e[9] * p.dz) * 1.4)) + Math.min(feel.cap, Math.max(inMax, feel.rest + sx * p.dx + sz * p.dz + lift)), side = (sx * p.dz - sz * p.dx) * 0.4;
       // free-hanging direction, then each thigh drags the cloth in front of it along its own heading
@@ -76,7 +76,7 @@ export class Springs {
         bunch = Math.min(1, Math.max(0.3, -low / (dy * L)));
       }
       cur[o] = cx; cur[o + 1] = cy; cur[o + 2] = cz;
-      sk.hem[k].scale.y = Math.min(bunch, 1 - (feel.wide ? 0.32 : 0.08) * Math.min(1, Math.max(0, (cy + 0.72) / 0.72))); // cloth gathers on the lap instead of sticking out past the knees
+      sk.hem[k].scale.y = Math.min(bunch, 1 - (feel.wide ? 0.22 : GATHER) * Math.min(1, Math.max(0, (cy + (feel.wide ? 0.72 : 0.9)) / 0.72))); // cloth gathers on the lap instead of sticking out past the knees
       // shortest arc from straight down to the cloth direction
       const w = 1 - cy; const q = sk.hem[k].quaternion; if (w < 0.02) q.set(1, 0, 0, 0); else { l = 1 / Math.sqrt(w * w + cx * cx + cz * cz); q.set(-cz * l, 0, cx * l, w * l); }
     }
@@ -93,21 +93,25 @@ export class Springs {
     const p = this.piv[k], sg = i ? -1 : 1, t = i ? LR : LL, top = !this.feel.wide; T[i] = T[i + 1] = T[i + 6] = T[i + 7] = T[i + 8] = 0; const lat = Math.min(1, Math.max(0, top ? SAG + p.dx * sg * 1.8 : 0.68 + p.dx * sg * 1.4)); if (lat <= 0) return;
     let hx = t.x + p.dx * 0.16, hz = t.z + p.dz * 0.16, l = Math.sqrt(hx * hx + hz * hz); if (l < 1e-4) return; hx /= l; hz /= l; const c = hx * p.dx + hz * p.dz; const from = top ? SIDE : 0.1; if (c <= from) return; const f = c > 0.75 ? 1 : (c - from) / (0.75 - from), w = lat * f * f * (3 - 2 * f);
     let sa = t.x * hx + t.z * hz, ca = -t.y; l = 1 / Math.sqrt(sa * sa + ca * ca); sa *= l; ca *= l; const ph = (p.px - this.hx * sg) * hx + p.pz * hz, sq = sa * sa, m = ca < 0.75 ? 1 : Math.min(1, Math.max(0, (Math.abs(sa) * (1 + sq * (0.1667 + sq * 0.075)) - 0.12) / 0.6));
-    const room = ph < clear ? ph + (clear - ph) * m : clear, ride = this.feel.ride * L * w * m * Math.min(1, Math.max(0, (ca + 0.1) / 0.7)), gap = room - ((this.py + ride) * sa + ph * ca), up = Math.min(clear * 0.7, Math.max(0, gap)) * w; T[i + 6] = hx * ca * up; T[i + 7] = sa * up + ride; T[i + 8] = hz * ca * up;
-    const q = Math.min(0.9, Math.max(-0.95, (gap - up) / L)), cq = Math.sqrt(1 - q * q); let sb = sa * cq + ca * q, cb = ca * cq - sa * q; if (cb < -0.5885 && sa > 0) { sb = 0.8085; cb = -0.5885; } // at most 126 degrees
+    const room = ph < clear ? ph + (clear - ph) * m : clear, ride = this.feel.ride * L * w * m * Math.min(1, Math.max(0.55, (ca + 0.1) / 0.7)), gap = room - ((this.py + ride) * sa + ph * ca), up = Math.min(clear * 0.7, Math.max(0, gap)) * w; T[i + 6] = hx * ca * up; T[i + 7] = sa * up + ride; T[i + 8] = hz * ca * up;
+    const q = Math.min(0.9, Math.max(-0.95, (gap - up - (top || hz < 0 ? 0 : TAPER * clear * m)) / L)), cq = Math.sqrt(1 - q * q); let sb = sa * cq + ca * q, cb = ca * cq - sa * q; if (cb < -0.5885 && sa > 0) { sb = 0.8085; cb = -0.5885; } // at most 126 degrees
     // The back of a shirt mostly slides up over the seat and hardly swings. The hard pass works on the moving cloth, where a partial push would add up frame by frame.
-    T[i] = top && hz < 0 ? w * 0.45 : w; T[i + 1] = top ? (hz < 0 ? 0 : w * w * w) : w; T[i + 2] = sb; T[i + 3] = cb; T[i + 4] = hx; T[i + 5] = hz;
+    T[i] = top && hz < 0 ? w * 0.45 : w; T[i + 1] = top ? (hz < 0 ? 0 : w * w) : w; T[i + 2] = sb; T[i + 3] = cb; T[i + 4] = hx; T[i + 5] = hz;
   }
   private leg(q: THREE.Quaternion, s: number) { const o = s > 0 ? LL : LR; o.x = -2 * (q.x * q.y - q.w * q.z); o.y = -(1 - 2 * (q.x * q.x + q.z * q.z)); o.z = -2 * (q.y * q.z + q.w * q.x); return o; }
 }
+/** Skirts: how much thinner a thigh is where the hem lies than where the skirt starts, as a share of the clearance. */
+const TAPER = 0.5;
 /** Cloth on the floor leans out at most this far, as the cosine to the vertical. */
 const LEAN = 0.75;
-/** How far the back of a hem swings in over the seat when its owner bends down, radians. */
-const TAIL = 0.6;
+/** How far the back of a hem swings in over the seat when its owner bends down, as a share of body height. More pushes the lining out through the cloth. */
+const TAIL = 0.03;
 /** Shirts: hem bones turned further from the thigh's heading than this cosine stay down and keep the seat covered. */
 const SIDE = 0.4;
+/** Shirts: how much of the hem bunches up at the waist when a thigh lifts it. Less leaves a stiff plate standing out in front. */
+const GATHER = 0.55;
 /** Shirts: how much each thigh lifts the middle of the front. The rest sags between the legs. */
-const SAG = 0.4;
+const SAG = 0.6;
 const T = new Float64Array(18), D = new Float64Array(3);
 /** Moves the cloth direction D out of the way of the thigh aimed at T[i..]; cloth that already hangs clear of it is left alone. */
 function push(i: number, hard: number) {

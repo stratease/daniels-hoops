@@ -52,7 +52,7 @@ Everybody has poses that only they would do, with a speech bubble when words hel
 | Wealth | Checks the look in a gold mirror | Model poses, shoe check |
 | Frednard | "My battery died.", then trades Forex with live charts | Market crash, business call |
 | Favour | Smiles and waves innocently | Heart hands, shy sway, curtsy |
-| Bright | Eats biscuits | Two at once, sharing one, being cool |
+| Bright | Eats biscuits | Two at once, offering one and eating it, being cool |
 | Nathan | "A B C D E F G..." | Chocolate milk, cartoons on the tablet |
 | Robert | Drinks milk from a baby bottle | A very big burp, a nap |
 

@@ -36,7 +36,7 @@ export function top(k: Kit, o: TeeOpt): Top {
       const pr: Prof[] = c ? [[-w, -0.0005, 0.6], [-w, th, 0.95], [th * 0.4, th * 1.05, 1], [th * 0.7, -th * 0.5, 0.75], [-w * 0.8, -th, 0.4], [-0.02 * H, -th * 1.2, 0.25]] : [[th * 0.5, -th * 0.4, 0.92], [th * 0.1, -th * 1.05, 0.55], [-0.013 * H, -th * 1.15, 0.3]];
       // the lining ends on the ribs a little way in, so nobody can look into the top through the armhole
       const g = t.p.grid, h = hole, vm = (h.V0 + h.V1) / 2, at = new Map<number, [number, number]>(); for (let q = 0; q < g.pid.length; q++) if (g.pid[q] >= 0) at.set(g.pid[q], [g.th[q], g.V[q]]); const ring = [...new Set(segs.flat().map(x => x.p))], mid = r ? Math.PI * 1.5 : Math.PI / 2;
-      profile(k.b, segs, pr, { up: !r, start: !!c, d: f, closeShade: 0.2, close: i => { const [a, V] = at.get(ring[i])!, s = surf(ph.ring, vm + (V - vm) * 1.14, mid + (a - mid) * 1.14); return add(s.p, s.n, -0.002 * H); } }); } }
+      profile(k.b, segs, pr, { up: !r, start: !!c, d: f, closeShade: 0.2, close: i => { const [a, V] = at.get(ring[i])!, s = surf(ph.ring, vm + (V - vm) * 1.14, mid + (a - mid) * 1.14); return add(s.p, s.n, -0.006 * H); } }); } }
   if (o.ribHem) { k.b.weigh = k.w.hang(k.hem, k.w.upper); hemBand(k, t, o.hemV ?? -0.2, bandProf(0.004 * H, 0.03 * H, th * 1.1), { start: true, d: d => ({ ...d, layer: FAB.rib, c: o.ribHem!, u: PLAIN[0], v: PLAIN[1] }) }); }
   else if (!o.noHemRim) hemRim(k, t, o.hemV ?? -0.2, th);
   if (o.band !== null) { const c = o.band; neckBand(k, t, (o.bandW ?? 0.0125) * H, (o.bandTh ?? 0.0036) * H, d => (c ? { ...d, layer: FAB.rib, c, u: (o.bandAt ?? PLAIN)[0], v: (o.bandAt ?? PLAIN)[1] } : { ...d, layer: FAB.rib })); }
@@ -56,7 +56,8 @@ export function skinTone(id: CharId) { const dk = !['daddy', 'nathan', 'robert']
 export function skin(k: Kit, o: { neck: ((th: number) => number) | null; arm: number | null; leg?: [number, number] | null; tightLeg?: boolean; hole?: { V0: number; V1: number; hw: number; taper: number } }) {
   const { sk } = k; const r = buildSkinUpper(k, { bibV: o.neck, shoulders: o.arm === null, armFrom: o.arm === null ? 0 : Math.max(0.05, Math.min(0.3, o.arm - 0.06), o.arm - 0.3), shadeAt: o.arm ?? 0, tattoo: !!k.tattoo, open: o.arm === null ? o.hole : undefined });
   buildHand(k, r.wrist, skinTone(k.id)); const keep = new Map<number, number>(); if (r.g && o.arm === null) r.g.holeL.forEach((p, i) => keep.set(p, r.g!.holeR[i])); const mid = sk.idx.length; mirrorSkinArm(k, r.mark, keep); if (k.armCover) coverArm(k, r.mark.i, mid);
-  k.legSkin = o.leg ? [Math.max(0.12, o.leg[0] - (o.tightLeg ? 0.07 : o.leg[0] > 1.3 ? 0.2 : 0.28)), o.leg[1], o.leg[0]] : null;
+  // skin starts where the lining of the shorts shuts onto the leg: any higher and a bent thigh shows through the cloth
+  k.legSkin = o.leg ? [Math.max(0.12, o.leg[0] - (o.tightLeg ? 0.07 : 0.2), o.tightLeg ? 0 : (k.shut ?? 0) - 0.02), o.leg[1], o.leg[0]] : null;
 }
 /** Drops the left arm's skin where the compression sleeve covers it: the bent elbow used to push through. */
 function coverArm(k: Kit, i0: number, i1: number) { const { sk, ph, bind } = k, [a, z] = k.armCover!, A = bind.M.armL.elements, F = bind.M.foreL.elements; const along = (M: number[], p: V3) => (p[0] - M[12]) * M[0] + (p[1] - M[13]) * M[1] + (p[2] - M[14]) * M[2];

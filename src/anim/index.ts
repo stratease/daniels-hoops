@@ -79,7 +79,7 @@ export class Anim implements Animator {
     this.update(dt, p, this.soloCtx);
   }
   // ---------- personality poses ----------
-  private pzClip: Clip | null = null; private pzRate = 1; private pzCut = false; poseT = -1; private b0 = V(N);
+  private pzClip: Clip | null = null; private pzRate = 1; private pzCut = false; poseT = -1; private showK = 0; private b0 = V(N);
   pose(id: PoseId | null, rate = 1): void { const c = id ? POSE_CLIPS[id] : null; if (!c && !this.pzClip) return; this.pzClip = c; this.pzRate = rate; this.poseT = c ? 0 : -1; this.pzCut = true; }
   palm(i: 0 | 1, o: Float64Array): void { const K = this.skel, H = i ? B.handR : B.handL; for (let k = 0; k < 4; k++) o[3 + k] = K.gq[H * 4 + k]; qVec(o, 0, o, 3, (i ? -1 : 1) * K.palm, -K.palmT, 0); for (let k = 0; k < 3; k++) o[k] += K.gp[H * 3 + k]; }
   /** Samples the pose over the locomotion pose: walking legs keep walking, sitters stay on the bench. `v` = ground speed. */
@@ -512,8 +512,11 @@ export class Anim implements Animator {
     const cy = Math.cos(p.yaw), sy = Math.sin(p.yaw), dx = p.look.x - p.pos.x, dz = p.look.z - p.pos.z, ey = this.geo.eyeY; const c = B.chest * 4;
     // direction to the target, relative to the chest's heading
     const lx = dx * cy - dz * sy - K.gp[B.neck * 3], lz = dx * sy + dz * cy - K.gp[B.neck * 3 + 2], ly = p.look.y - p.pos.y - (ey + K.gp[B.hips * 3 + 1] - K.off[B.hips * 3 + 1]);
-    qVec(t, 0, K.gq, c, 0, 0, 1); const cyaw = Math.atan2(t[0], t[2]), flat = len2(lx, lz), want = flat > 0.05 ? wrapPi(Math.atan2(lx, lz) - cyaw) : 0;
-    const w = sat(C[CH.lk]) * smooth(2.75, 2.1, Math.abs(want)), yawT = clamp(want, -1.25, 1.25) * w, pitT = clamp(-Math.atan2(ly, Math.max(flat, 0.3)), -0.75, 0.62) * w;
+    qVec(t, 0, K.gq, c, 0, 0, 1); const cyaw = Math.atan2(t[0], t[2]), flat = len2(lx, lz); let want = flat > 0.05 ? wrapPi(Math.atan2(lx, lz) - cyaw) : 0, down = Math.atan2(ly, Math.max(flat, 0.3));
+    // showing off on court is for the people watching: the head leaves the ball and turns to the camera as far as is comfortable
+    const show = p !== this.solo && (this.poseT >= 0 || p.action === 'victory') ? 1 : 0; this.showK = first ? show : this.showK + (show - this.showK) * damp(0.1, dt);
+    if (this.showK > 0.001) { const cam = wrapPi(-p.yaw), a = clamp(cam, -0.7, 0.7) * smooth(2.6, 1.6, Math.abs(cam)); want = lerp(want, wrapPi(a - cyaw), this.showK); down *= 1 - this.showK; }
+    const w = sat(C[CH.lk]) * smooth(2.75, 2.1, Math.abs(want)), yawT = clamp(want, -1.25, 1.25) * w, pitT = clamp(-down, -0.75, 0.62) * w;
     const h = first ? 0.001 : 0.06 / S.loose ** 0.3; spring(s, sv, 5, yawT, h, dt); spring(s, sv, 6, pitT, h * 1.1, dt);
     // the head stays level while the torso leans: undo the chest's pitch and roll, keep a little for life
     const lookQ = 4; qId(q, lookQ); qRotY(q, lookQ, cyaw + s[5]); qRotX(q, lookQ, s[6]);

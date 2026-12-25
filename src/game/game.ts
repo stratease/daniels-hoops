@@ -30,6 +30,9 @@ interface Actor { id: CharId; outfit: OutfitId; lite: boolean; model: CharacterM
 interface Live { setup: MatchSetup | null; match: Match; view: StateView; rec: Recorder; actors: Actor[]; vs: MatchState; side: Actor[]; sizes: number[] }
 interface Replay { idx: number; from: number; slam: number; to: number; pos: number; side: number; style: number }
 
+/** Seconds between the last basket and the result screen: the player of the match gets a moment first. */
+const SCORES_AT = 4.2;
+
 export class Game implements GameHost {
   readonly scene = new THREE.Scene(); readonly gr: GameRenderer; readonly camera = new GameCamera();
   readonly input: Input; readonly audio: Audio; readonly ui: UI;
@@ -244,7 +247,7 @@ export class Game implements GameHost {
     if (this.replay) { /* placed in stepReplay */ }
     else if (vs.phase === 'intro' && !this.demo) this.camera.intro(dt, Math.min(1, vs.phaseT / 1.5));
     else if (vs.phase === 'over' && !this.demo) { this.overT += dt; const p = snap.players[Math.max(0, vs.mvp)]; if (this.overT > 1.1) this.camera.victory(dt, p.pos.x, p.pos.z, this.overT, ROSTER[p.char].body.height); else this.camera.play(dt, snap);
-      if (this.overT > 2.6 && !this.overShown) { this.overShown = true; this.ui.gameOver(l.match.state, l.setup!); } }
+      if (this.overT > SCORES_AT && !this.overShown) { this.overShown = true; this.poses.silence(); this.ui.gameOver(l.match.state, l.setup!); } }
     else this.camera.play(dt, snap);
     if (!this.demo && !this.replay) this.ui.matchTick(vs, this.project);
   }
@@ -276,7 +279,7 @@ export class Game implements GameHost {
   /** Asks for a pose as soon as this player has both feet on the ground and nothing in the hands. */
   private cheer(i: number, l: Live, t: number, when: 'cheer' | 'walk' = 'cheer') { const a = l.actors[i]; if (a) this.poses.later(a, when, t, () => { const p = l.match.state.players[i]; return p.pos.y < 0.01 && p.ballHands === 'none' && (p.action === 'move' || p.action === 'celebrate' || p.action === 'taunt' || p.action === 'victory'); }, l.match.state.players[i].pos.x > 0 ? -1 : 1); }
   private showOff(l: Live, dt: number, adt: number) {
-    const s = l.match.state, D = this.poses; D.words = !this.demo; if (this.replay) return;
+    const s = l.match.state, D = this.poses; D.words = !this.demo && !this.overShown; if (this.replay) return;
     if (s.phase === 'intro' && !this.introDone && !this.demo) { this.introDone = true; for (let i = 0; i < l.actors.length; i++) if (s.ball.holder !== i) this.cheer(i, l, 0.05 + i * 0.12); }
     if (s.phase === 'live') D.endCourt(); else if (s.phase === 'over' && s.winner !== null) D.party(dt, l.actors, s);
     if (s.phase !== 'over') D.side(dt, l.side); D.update(adt, this.project);

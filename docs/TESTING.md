@@ -2,7 +2,7 @@
 
 ## Automatic
 
-`npm test` runs 139 tests in `tests/`, about 3 minutes on a slow laptop.
+`npm test` runs 157 tests in `tests/`, about 3 minutes on a slow laptop.
 
 | Files | What they protect |
 |---|---|
@@ -10,6 +10,7 @@
 | `sim.balance` | Fairness, shooting percentages, bot levels |
 | `anim`, `anim-clips` | No broken joints, no sliding feet, hands on the ball, no popping between moves |
 | `poses` | Every personality pose has a clip of the right length, moves cleanly, and gives way to play |
+| `cloth` | Hems ride over the legs, hang above the floor and come to rest at any frame rate |
 | `input` | Two people on one keyboard, gamepads, rebinding |
 | `audio` | Loudness order, tuning, harmony, timing |
 | `ui-logic`, `ui-meter` | Character select, tour, cash, saving, announcer, shot meter |
