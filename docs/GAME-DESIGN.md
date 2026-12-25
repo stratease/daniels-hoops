@@ -98,7 +98,22 @@ and the family on the sideline making noises, never words. No famous melodies.
 
 ## Known weak spots
 
-- A hand or the ball can clip a head for a few frames on the two smallest characters (some dunks, and catches close to the face).
-- Gamepads are covered by simulated tests only. Mix and volume were set by measurement, not by ear.
+- A hand or the ball can clip or cover a face for a few frames on the two smallest characters (some dunks, finger spin, catches close to
+  the face).
+- Gamepads are covered by simulated tests only. Mix and volume, pose sounds included, were set by measurement, not by ear.
 - Some keyboards drop keys when two people press many at once. Rebinding or a gamepad helps.
 - Not tested on macOS, or in Chrome or Firefox by hand.
+
+## To do
+
+Small things left after 1.1.0. None of them breaks the game.
+
+| What | Where to start |
+|---|---|
+| Listen to the new pose sounds and balance them | `src/audio/cues.ts`; play them on `/dev/audio.html` |
+| Favour's curtsy: the fingers pinch air beside the clothes | `favCurtsy` in `src/anim/clipsPoseB.ts` |
+| Robert dips too low in `aroundWorld`; on the rim, Nathan's and Robert's arms cross the face | `src/anim/clipsPlay.ts`, `src/anim/clipsDunk.ts` |
+| Robert's sleeves balloon with both arms up, and the team jersey shows a pinhole beside the strap | `src/characters/body/torso.ts` |
+| Ankle break and pickup still lift hems a little high. Lifting less lets the legs through | constants at the end of `src/characters/springs.ts`, checked by `tests/cloth.test.ts` |
+| Denim, satin and knitwear all move alike | `TOP_FEEL` and `SKIRT_FEEL` in `src/characters/springs.ts`, chosen in `src/characters/body/kit.ts` |
+| Mommy's neck meets the chest with a faint edge in hard side light | `src/characters/head/`, neck of `mommy` |

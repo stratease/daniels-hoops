@@ -6,6 +6,8 @@ import type { Snap } from './interp';
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
+/** How far from the winner the victory camera stands. */
+const VIC = 5.2;
 export class GameCamera {
   cam = new THREE.PerspectiveCamera(31, 16 / 9, 0.1, 400);
   shakeOn = true;
@@ -75,10 +77,26 @@ export class GameCamera {
     return Math.tan(THREE.MathUtils.degToRad(fov) / 2) * d * this.cam.aspect;
   }
 
-  victory(dt: number, x: number, z: number, t: number, tall: number) {
-    const a = Math.sin(t * 0.35) * 0.5;
-    this.wantAt.set(x, tall * 0.6, z); this.wantPos.set(x + Math.sin(a) * 5.2, 1.0 + tall * 0.35, z + Math.cos(a) * 5.2);
+  private vicT = Infinity; private vicA = 0;
+  /** The winner's moment. `others` = everybody on court: the camera starts from the side where nobody stands in between. */
+  victory(dt: number, x: number, z: number, t: number, tall: number, others: readonly { pos: { x: number; z: number } }[]) {
+    if (t < this.vicT) this.vicA = this.clearSide(x, z, others); this.vicT = t;
+    const a = this.vicA + Math.sin(t * 0.35) * 0.4;
+    this.wantAt.set(x, tall * 0.6, z); this.wantPos.set(x + Math.sin(a) * VIC, 1.0 + tall * 0.35, z + Math.cos(a) * VIC);
     this.move(dt, 3, 4); this.setFov(36);
+  }
+  /** Angle from which the winner is best seen: a person close to the camera hides the most, a post at the baseline counts too. */
+  private clearSide(x: number, z: number, others: readonly { pos: { x: number; z: number } }[]): number {
+    let best = 0, low = Infinity;
+    for (let i = 0; i <= 12; i++) {
+      const c = ((i & 1 ? 1 : -1) * ((i + 1) >> 1)) * 0.13; let cost = Math.abs(c) * 0.25;
+      for (const o of [0.1, 0.35]) {   // where the slow swing takes it while the winner poses
+        const sx = Math.sin(c + o), sz = Math.cos(c + o); if (Math.abs(x + sx * VIC) > 11) cost += 1;
+        for (const q of others) { const dx = q.pos.x - x, dz = q.pos.z - z, along = dx * sx + dz * sz, off = Math.abs(dx * sz - dz * sx); if (along > 0.5 && along < VIC + 0.6) cost += Math.max(0, 1.25 - off) * (0.5 + along / VIC); }
+      }
+      if (cost < low - 1e-6) { low = cost; best = c; }
+    }
+    return best;
   }
 
   private setFov(f: number) { if (Math.abs(this.cam.fov - f) > 0.01) { this.cam.fov = this.cut ? f : damp(this.cam.fov, f, 6, 1 / 60); this.cam.updateProjectionMatrix(); } }

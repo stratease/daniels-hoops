@@ -246,7 +246,7 @@ export class Game implements GameHost {
     // camera
     if (this.replay) { /* placed in stepReplay */ }
     else if (vs.phase === 'intro' && !this.demo) this.camera.intro(dt, Math.min(1, vs.phaseT / 1.5));
-    else if (vs.phase === 'over' && !this.demo) { this.overT += dt; const p = snap.players[Math.max(0, vs.mvp)]; if (this.overT > 1.1) this.camera.victory(dt, p.pos.x, p.pos.z, this.overT, ROSTER[p.char].body.height); else this.camera.play(dt, snap);
+    else if (vs.phase === 'over' && !this.demo) { this.overT += dt; const p = snap.players[Math.max(0, vs.mvp)]; if (this.overT > 1.1) this.camera.victory(dt, p.pos.x, p.pos.z, this.overT, ROSTER[p.char].body.height, snap.players); else this.camera.play(dt, snap);
       if (this.overT > SCORES_AT && !this.overShown) { this.overShown = true; this.poses.silence(); this.ui.gameOver(l.match.state, l.setup!); } }
     else this.camera.play(dt, snap);
     if (!this.demo && !this.replay) this.ui.matchTick(vs, this.project);
