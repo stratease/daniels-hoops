@@ -15,6 +15,7 @@ All ten people are sculpted from numbers. There are no model files, scans or pho
 | Posture and attitude | `src/anim/styles.ts` |
 | Character-select pose, favourite celebration | `src/anim/clips.ts`, `clipsEmote.ts` |
 | Signature effect | `src/render/fx.ts` |
+| Personality poses, catch-phrases and props | `src/data/poses.ts`, `src/anim/clipsPoseA.ts`, `clipsPoseB.ts` |
 
 ## Rules for a consistent look
 
@@ -47,6 +48,17 @@ All ten people are sculpted from numbers. There are no model files, scans or pho
    in `src/ui/tour.ts`, `SITTERS` in `src/game/game.ts` if they should sit on the bench, and the id list in `tools/bake-portraits.mjs`.
 4. The select grid is 5 columns wide (`COLS` in `src/ui/flow.ts`): check the layout with more than ten.
 5. Film all moves and the signature with the new person. Very small or very large bodies show problems first.
+
+## Add a personality pose
+
+1. Add an entry to `POSES` in `src/data/poses.ts`. The first pose of a person is their favourite and is shown first. `when` says where it fits:
+   `select` (menu and victory), `cheer` (after a basket), `idle` (standing on the sideline), `sit` (on the bench), `walk` (arms only).
+2. Add the clip under the same name in `src/anim/clipsPoseA.ts` or `clipsPoseB.ts`, with the same length.
+3. Film it: `node tools/shot.mjs "dev/poses.html?p=dadRocket&n=12" out.png --size 1900x420` (more options in the head of `dev/poses.ts`).
+4. `npx vitest run tests/poses.test.ts` checks timing, smoothness, and that it gives way when play needs the body.
+
+After a basket a pose is played up to 1.7 times faster and has about 2.7 seconds, so its point must come in the first half.
+Words must fit a small bubble (26 letters). No real brands, shows or songs: the app, the cartoon and the tune in the game are our own.
 
 ## Add a move
 

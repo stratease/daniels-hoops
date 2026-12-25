@@ -29,6 +29,10 @@ describe('effects', () => {
     const L = (id: string) => loudness(renderKey(`s/${id}/0`)), o = ['step', 'dribble', 'swish', 'block', 'dunk', 'dunkBig'].map(L);
     for (let i = 1; i < o.length; i++) expect(o[i], o.map((x) => x.toFixed(1)).join(' < ')).toBeGreaterThan(o[i - 1] + 1);
   });
+  it('sounds of the poses stay under the game: all below a swish, the burp on top', () => {
+    const cues = defs.filter(([, d]) => d.group === 'cue'), net = SFX.swish.lvl; expect(cues.length).toBe(23);
+    for (const [id, d] of cues) { expect(d.lvl, id).toBeLessThan(net); expect(d.lvl, id).toBeLessThanOrEqual(SFX.cue_burp.lvl); expect(stats(renderKey(`s/${id}/${d.n - 1}`)).sec, id).toBeLessThan(3); }
+  });
   it('variants differ', () => { for (const id of ['dribble', 'swish', 'rim', 'step']) { const a = renderKey(`s/${id}/0`)[0], b = renderKey(`s/${id}/1`)[0]; let d = 0; for (let i = 0; i < 2000; i++) d += Math.abs(a[i] - b[i]); expect(d, id).toBeGreaterThan(0.5); } });
   it('every signature move has its accent', () => { for (const c of Object.values(ROSTER)) expect(SFX, c.id).toHaveProperty(`fx_${c.signature.fx}`); });
 });

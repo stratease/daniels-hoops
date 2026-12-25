@@ -4,7 +4,7 @@ import { Buf, canvas, clamp, gauss, lerp, mixc, norm, rgba, rng, smooth, texture
 import { makeMaterial } from '../materials';
 import type { Expr, Head } from './sculpt';
 
-export interface WetSpec { iris: string; sclera: string; teeth: 'adult' | 'gap' | 'milk' | 'none'; toothShade: string; deep: boolean }
+export interface WetSpec { iris: string; sclera: string; teeth: 'adult' | 'gap' | 'milk' | 'none'; toothShade: string; deep: boolean; inset?: number; toothForm?: number; archW?: number }   // inset: teeth sit deeper behind the lips; toothForm: rounds every single tooth; archW: tooth row width in mouth widths
 export interface Wet { buf: Buf; eyes: { start: number; count: number; c: V3 }[]; jawFrom: number; material: THREE.MeshStandardMaterial; rest: { yaw: number }; evalJaw(e: Expr): Float32Array }
 
 function paintWet(w: WetSpec, size: number): HTMLCanvasElement {
@@ -28,7 +28,8 @@ function paintWet(w: WetSpec, size: number): HTMLCanvasElement {
     for (const sd of [-1, 1]) { let x = 0; ws.forEach((tw, i) => { const a = x0 + (0.5 + sd * x) * S, b = x0 + (0.5 + sd * (x + tw)) * S, mid = (a + b) / 2, W = tw * S;
       g.fillStyle = gum; g.beginPath(); g.moveTo(a, base); g.lineTo(a, base + dir * gh * 1.25); g.quadraticCurveTo(mid, base + dir * gh * 0.45, b, base + dir * gh * 1.25); g.lineTo(b, base); g.fill();                                              // gum scallop
       const split = i === 0 && w.teeth === 'gap' && up; g.strokeStyle = split ? 'rgba(80,44,38,0.75)' : `rgba(120,82,66,${milk ? 0.6 : 0.42})`; g.lineWidth = split ? S * 0.011 : S * 0.0055; if (i === 0 ? sd > 0 : true) { g.beginPath(); g.moveTo(a, base + dir * gh); g.lineTo(a, edge - dir * h * 0.05); g.stroke(); }
-      const nt = milk ? 0.11 : 0.05; g.fillStyle = 'rgba(70,24,24,0.85)'; g.beginPath(); g.moveTo(b - W * 0.12, edge); g.quadraticCurveTo(b, edge - dir * h * nt * 0.4, b, edge - dir * h * nt); g.quadraticCurveTo(b, edge - dir * h * nt * 0.4, b + W * 0.12, edge); g.fill(); x += tw; }); } }
+      if (w.toothForm) { const lo = Math.min(a, b), rg = g.createLinearGradient(lo, 0, lo + W, 0); for (const [t, k] of [[0, 0.42], [0.16, 0.12], [0.5, 0], [0.84, 0.12], [1, 0.42]]) rg.addColorStop(t, `rgba(112,74,56,${k * w.toothForm})`); g.fillStyle = rg; g.fillRect(lo, y0, W, h); }
+      const nt = w.toothForm ? 0.05 + 0.08 * w.toothForm : milk ? 0.11 : 0.05; g.fillStyle = 'rgba(70,24,24,0.85)'; g.beginPath(); g.moveTo(b - W * 0.12, edge); g.quadraticCurveTo(b, edge - dir * h * nt * 0.4, b, edge - dir * h * nt); g.quadraticCurveTo(b, edge - dir * h * nt * 0.4, b + W * 0.12, edge); g.fill(); x += tw; }); } }
   g.fillStyle = '#b4545c'; g.fillRect(S, S * 0.5, S * 0.5, S * 0.5); g.fillStyle = 'rgba(120,30,40,0.35)'; g.fillRect(S * 1.245, S * 0.5, S * 0.01, S * 0.5); g.fillStyle = '#2c0c0e'; g.fillRect(S * 1.5, S * 0.5, S * 0.5, S * 0.5);
   return c;
 }
@@ -45,7 +46,7 @@ export function buildWet(H: Head, w: WetSpec, low: boolean, texSize: number): We
     eyes.push({ start, count: b.count - start, c });
   }
   // mouth interior, hung behind the lips
-  const mz = H.skinZ(0, F.mouthY), tw = F.mouthW * 1.3, zT = mz - 0.013, depth = 0.1, jawFrom0 = b.count, NX = low ? 10 : 16, baby = w.teeth === 'milk' || w.teeth === 'none', th = baby ? 0.044 : 0.058;
+  const mz = H.skinZ(0, F.mouthY), tw = F.mouthW * (w.archW ?? 1.3), zT = mz - 0.013 - (w.inset ?? 0), depth = 0.1, jawFrom0 = b.count, NX = low ? 10 : 16, baby = w.teeth === 'milk' || w.teeth === 'none', th = baby ? 0.044 : 0.058;
   const arch = (s: number, back: number): [number, number] => [tw * s * (1 - back * 0.6), zT - back - depth * Math.pow(Math.abs(s), 2.1)];
   const shade = (s: number): RGB => { const k = 1 - 0.93 * smooth(0.42, 0.9, Math.abs(s)); return [k, k, k]; };
   b.grid(2, NX, (i, j) => { const s = (j / NX) * 2 - 1, q = arch(s, 0), t = i / 2, y = F.mouthY - 0.012 + (baby ? 0.003 : 0) + t * th + 0.012 * s * s; return { p: [q[0], y, q[1] - 0.004 * t], u: 0.5 + (0.5 + s * 0.5) * 0.5, v: 0.757 + 0.24 * t, c: shade(s) }; });

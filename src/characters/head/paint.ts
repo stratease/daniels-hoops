@@ -14,7 +14,16 @@ export interface SkinSpec {
   moustache?: number; goatee?: number; jawline?: number; stubble?: string;
   wrinkles?: number; crow?: number; freckles?: number; moles?: [number, number, number][];
   star?: [number, number, number]; tattoo?: 'neckRight';
+  glam?: Glam;                    // full make-up, off for everyone who does not ask for it
   extra?: (g: Painter) => void;   // hairline etc.
+}
+export interface Glam {
+  lid: string; shimmer: string; lidA: number;             // smoky outer lid, light centre, strength
+  wing: [number, number, number];                         // liner flick: length, rise, thickness (head units)
+  glow: string; glowA: number; contour: number;           // highlighter on the high points, soft shade under the cheekbone and along the jaw
+  blush: string; blushA: number;
+  lipLine: string; gloss: number;                         // lip pencil and wet shine
+  neck: string;                                           // body skin tone: the neck fades into it, so head and chest join without an edge
 }
 let grain: HTMLCanvasElement | null = null;
 /** Shared soft mottling + fine pores, used as an overlay on every face. */
@@ -56,12 +65,13 @@ export function paintSkin(H: Head, s: SkinSpec, size: number): Painter {
   P.dab(0, F.browY + 0.15, 0.2, 0.13, s.light, 0.42); P.dab(0, (F.nasionY + F.tipY) / 2, 0.024, 0.1, s.light, 0.38); P.both(F.cheekW * 0.62, F.cheekBoneY + 0.012, 0.08, 0.035, s.light, 0.34, -0.25); P.dab(0, F.chinY + 0.065, 0.045, 0.025, s.light, 0.25);
   // sockets, inner corners, sides of the nose
   P.both(F.eyeX - 0.004, F.eyeY + 0.016, 0.105, 0.062, s.deep, d ? 0.42 : 0.2); P.both(F.eyeX - F.eyeW * 1.05, F.eyeY + 0.008, 0.03, 0.045, s.deep, d ? 0.45 : 0.28); P.both(F.eyeX - 0.012, F.eyeY - F.eyeLo - 0.022, 0.07, 0.02, s.deep, s.under, 0.12);
-  P.both(F.tipW + 0.012, F.tipY + 0.02, 0.022, 0.06, s.deep, d ? 0.3 : 0.16); P.both(F.alarW + 0.008, F.alarY + 0.004, 0.012, 0.03, s.deep, 0.42, -0.2);
+  P.both(F.tipW + 0.012, F.tipY + 0.02, 0.022, 0.06, s.deep, s.glam ? 0.08 : d ? 0.3 : 0.16); P.both(F.alarW + 0.008, F.alarY + 0.004, 0.012, 0.03, s.deep, s.glam ? 0.22 : 0.42, -0.2);
   if (s.perioral) { P.dab(0, F.mouthY + F.lipUp + 0.012, F.mouthW * 1.05, 0.04, s.deep, s.perioral); P.both(F.mouthW * 0.95, F.mouthY - 0.01, 0.045, 0.045, s.deep, s.perioral * 0.9); P.dab(0, F.mouthY - F.lipLo - 0.02, F.mouthW * 0.8, 0.026, s.deep, s.perioral); }
   // folds
   { const f = (sg: number): [number, number][] => [0, 0.2, 0.4, 0.6, 0.8, 1].map(t => [sg * lerp(F.alarW + 0.012, F.mouthW + 0.038, Math.pow(t, 0.8)), lerp(F.noseY + 0.035, F.mouthY - 0.02, t)]); for (const sg of [-1, 1]) P.line(f(sg), s.deep, clamp(F.fold * 26, 0, 0.42), 9, 5); }
   // mottling
-  g.save(); g.globalCompositeOperation = 'soft-light'; g.globalAlpha = d ? 0.24 : 0.3; const tile = grainTile(); for (let y = 0; y < W; y += W / 2) for (let x = 0; x < W; x += W / 2) g.drawImage(tile, x, y, W / 2, W / 2); g.restore();
+  g.save(); g.globalCompositeOperation = 'soft-light'; g.globalAlpha = s.glam ? 0.07 : d ? 0.24 : 0.3; const tile = grainTile(); for (let y = 0; y < W; y += W / 2) for (let x = 0; x < W; x += W / 2) g.drawImage(tile, x, y, W / 2, W / 2); g.restore();
+  if (s.glam) complexion(P, s, s.glam);
   s.extra?.(P);
   // wrinkles
   if (s.wrinkles) for (let i = 0; i < 4; i++) { const y = F.browY + 0.07 + i * 0.036, pts: [number, number][] = []; for (let k = 0; k <= 16; k++) { const x = (k / 8 - 1) * (0.17 - i * 0.012); pts.push([x, y + 0.01 * Math.cos(x * 22 + i) * 0.5 + 0.012 * gauss(Math.abs(x) - 0.12, 0.05)]); } P.line(pts, s.deep, s.wrinkles * (0.5 - i * 0.07), 3.2, 1.2); P.line(pts.map(q => [q[0], q[1] - 0.007]), s.light, s.wrinkles * 0.35, 3, 1.6); }
@@ -71,6 +81,7 @@ export function paintSkin(H: Head, s: SkinSpec, size: number): Painter {
 
   // ---- eyes ----
   for (const sg of [-1, 1]) { const N = 28, edge = (up: boolean, off: number): [number, number][] => Array.from({ length: N + 1 }, (_, i) => { const t = -1 + (2 * i) / N; return [sg * (F.eyeX + F.eyeW * t * (1 + off * 0.6)), F.eyeY + H.lidEdge(t, up, REST) + (up ? off : -off)]; });
+    if (s.glam) { glamEye(P, s, s.glam, sg); continue; }
     if (s.shadowLid) { P.line(edge(true, 0.012), s.shadowLid, 0.5, 16, 5); }
     P.line(edge(true, F.crease * 1.02), s.deep, d ? 0.6 : 0.42, 4.2, 1.6);                                                             // crease
     P.line(edge(false, 0.005), mixc(s.deep, s.warm, 0.5), 0.38, 5, 2);
@@ -78,7 +89,8 @@ export function paintSkin(H: Head, s: SkinSpec, size: number): Painter {
     const ic = P.p(sg * (F.eyeX - F.eyeW * 1.0), F.eyeY + H.lidEdge(-1, true, REST)); P.dabPx(ic[0], ic[1], P.px(7), P.px(5), '#9a4a42', 0.6); }
 
   // ---- brows ----
-  for (const sg of [-1, 1]) { const n = Math.round(120 * (0.6 + s0(F.browDense) * 0.7)), mid = (t: number) => { const x = lerp(F.browIn, F.browOut, t); return [x, H.browLine(x)] as [number, number]; }, thick = (t: number) => F.browThick * (t < 0.12 ? lerp(0.72, 1, t / 0.12) : 1 - 0.78 * Math.pow((t - 0.12) / 0.88, 1.7));
+  if (s.glam) for (const sg of [-1, 1]) groomedBrow(P, s, sg);
+  else for (const sg of [-1, 1]) { const n = Math.round(120 * (0.6 + s0(F.browDense) * 0.7)), mid = (t: number) => { const x = lerp(F.browIn, F.browOut, t); return [x, H.browLine(x)] as [number, number]; }, thick = (t: number) => F.browThick * (t < 0.12 ? lerp(0.72, 1, t / 0.12) : 1 - 0.78 * Math.pow((t - 0.12) / 0.88, 1.7));
     const top: [number, number][] = [], bot: [number, number][] = []; for (let i = 0; i <= 14; i++) { const t = i / 14, m = mid(t), h = thick(t); top.push([sg * m[0], m[1] + h * 0.85]); bot.push([sg * m[0], m[1] - h * 0.85]); }
     g.save(); g.filter = `blur(${P.px(3.4).toFixed(2)}px)`; g.fillStyle = rgba(s.brow, 0.5 * F.browDense); P.path([...top, ...bot.reverse()].map(p => P.p(p[0], p[1])), true); g.fill(); g.restore();
     g.lineCap = 'round';
@@ -93,7 +105,7 @@ export function paintSkin(H: Head, s: SkinSpec, size: number): Painter {
   if (s.jawline) for (const sg of [-1, 1]) for (let i = 0; i < 1300 * s.jawline; i++) { const ph = 0.3 + R() * 1.15, v = 0.262 + (R() + R() - 1) * 0.034 + 0.05 * smooth(1.0, 1.4, ph) * R(), p = P.q(sg * ph, v); g.strokeStyle = rgba(st, 0.3 * Math.min(1, s.jawline) * (0.4 + R() * 0.6)); g.lineWidth = P.px(1); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[0] + (R() - 0.5) * P.px(4), p[1] + P.px(5)); g.stroke(); }
 
   // ---- nostrils and lips ----
-  { const nx = lerp(F.tipW * 0.5, F.alarW - F.alarR * 0.9, 0.5) + 0.004, ny = F.noseY + 0.0125; P.both(nx, ny, 0.021, 0.0125, mixc(s.deep, '#120605', 0.7), 0.95, 0.25); P.dab(0, F.noseY + 0.002, 0.06, 0.012, s.deep, 0.35); }
+  { const nx = lerp(F.tipW * 0.5, F.alarW - F.alarR * 0.9, 0.5) + 0.004, ny = F.noseY + 0.0125; P.both(nx, ny, s.glam ? 0.0165 : 0.021, s.glam ? 0.0095 : 0.0125, mixc(s.deep, '#120605', 0.7), s.glam ? 0.78 : 0.95, 0.25); P.dab(0, F.noseY + 0.002, 0.06, 0.012, s.deep, 0.35); }
   const N = 40, curve = (up: boolean, t: number, dd = 0): [number, number][] => Array.from({ length: N + 1 }, (_, i) => { const q = -1 + (2 * i) / N; return P.p(...H.lip(q, up, t, dd, REST)); });
   const lineC = curve(true, 0);
   for (const up of [true, false]) { const out = curve(up, 1), col = up ? s.lipUp : s.lipLo; g.save(); g.filter = `blur(${P.px(1.5).toFixed(2)}px)`; g.fillStyle = col; P.path([...lineC, ...out.slice().reverse()], true); g.fill(); g.restore();
@@ -102,6 +114,7 @@ export function paintSkin(H: Head, s: SkinSpec, size: number): Painter {
     for (let i = 0; i < 46; i++) { const q = -0.95 + 1.9 * (i + R() * 0.6) / 46, a = P.p(...H.lip(q, up, 0.05, 0, REST)), b = P.p(...H.lip(q * 1.03, up, 0.55 + R() * 0.4, 0, REST)); g.strokeStyle = rgba(mixc(col, '#1a0508', 0.55), 0.05 + R() * 0.09); g.lineWidth = P.px(1.6); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
     for (const e of [0, N]) P.dabPx(lineC[e][0], lineC[e][1], sc[0] * 0.03, sc[1] * 0.03, mixc(col, '#1a0508', 0.5), 0.55); g.restore(); }
   g.save(); g.filter = `blur(${P.px(1.1).toFixed(2)}px)`; g.strokeStyle = rgba(mixc(s.lipUp, '#120304', 0.78), 0.9); g.lineWidth = P.px(3.4); g.lineCap = 'round'; P.path(lineC); g.stroke(); g.restore();
+  if (s.glam) lipShine(P, s, s.glam);
 
   if (s.star) { const [x, y, r] = s.star, [px, py] = P.p(x, y), k = P.scale(x, y); g.fillStyle = 'rgba(16,12,14,0.94)'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + 0.22 + (i * Math.PI) / 5, q = i % 2 ? r * 0.42 : r; g.lineTo(px + Math.cos(a) * q * k[0], py + Math.sin(a) * q * k[1]); } g.closePath(); g.fill(); }
   if (s.tattoo) neckTattoo(P);
@@ -113,6 +126,53 @@ export function paintSkin(H: Head, s: SkinSpec, size: number): Painter {
   return P;
 }
 const s0 = (x: number) => clamp(x, 0, 1.4);
+
+// ---- make-up (only for faces with `glam`) ------------------------------------------------------------------------------
+/** Even, lit skin: lifted blush, highlighter on the high points, soft shade below the cheekbones and along the jaw. */
+function complexion(P: Painter, s: SkinSpec, m: Glam) {
+  const F = P.H.f, cb = F.cheekBoneY, W = F.cheekW;
+  { const g = P.g, a = P.q(0, 0.2)[1], n = P.q(0, 0.07)[1], gr = g.createLinearGradient(0, a, 0, n); gr.addColorStop(0, rgba(m.neck, 0)); gr.addColorStop(0.5, rgba(m.neck, 0.55)); gr.addColorStop(1, m.neck); g.fillStyle = gr; g.fillRect(0, a, P.W, P.q(0, 0)[1] - a); }
+  P.both(W * 0.8, cb - 0.075, 0.1, 0.034, s.deep, 0.5 * m.contour, 0.5); P.both(W * 0.78, F.chinY + 0.1, 0.05, 0.1, s.deep, 0.42 * m.contour, -0.5); P.both(F.templeW * 0.88, F.browY + 0.05, 0.05, 0.08, s.deep, 0.36 * m.contour);
+  P.both(W * 0.72, cb - 0.035, 0.12, 0.075, m.blush, m.blushA, 0.35); P.dab(0, F.tipY + 0.01, 0.045, 0.03, m.blush, m.blushA * 0.35);
+  for (const sg of [-1, 1]) P.line([[sg * (F.alarW + 0.019), F.alarY - 0.018], [sg * (F.alarW + 0.012), F.alarY + 0.005], [sg * (F.alarW - 0.004), F.alarY + 0.027], [sg * (F.alarW - 0.03), F.alarY + 0.046], [sg * (F.alarW - 0.042), F.alarY + 0.075]], s.deep, 0.3, 12, 7);   // the flank of the nose turns away softly
+  P.both(F.mouthW + 0.017, F.mouthY + 0.008, 0.014, 0.022, s.deep, 0.4, -0.3); P.both(F.mouthW + 0.036, F.mouthY + 0.016, 0.014, 0.024, m.glow, m.glowA * 0.5, -0.3);   // dimple: a soft shade at the corner, light on the cheek beside it
+  P.both(F.eyeX - 0.012, F.eyeY - F.eyeLo - 0.036, 0.062, 0.03, s.light, 0.22, -0.12);                                                  // bright, rested under-eye
+  P.both(W * 0.68, cb + 0.022, 0.085, 0.036, m.glow, m.glowA, 0.3); P.both(F.browOut * 0.86, F.browPeakY - 0.03, 0.045, 0.011, m.glow, m.glowA * 0.6, -0.12);
+  P.dab(0, (F.nasionY + F.tipY) / 2 + 0.015, 0.024, 0.08, m.glow, m.glowA * 0.4); P.dab(0, F.tipY + 0.01, 0.022, 0.018, m.glow, m.glowA * 0.7);
+  P.dab(0, F.mouthY + F.lipUp + 0.012, 0.02, 0.008, m.glow, m.glowA * 0.75); P.dab(0, F.chinY + 0.068, 0.034, 0.02, m.glow, m.glowA * 0.45); P.dab(0, F.browY + 0.1, 0.1, 0.05, m.glow, m.glowA * 0.35);
+}
+/** Lid colour, crease, tapered liner with a flick. Painted on the lid loops of the mesh, so it closes with the eye. */
+function glamEye(P: Painter, s: SkinSpec, m: Glam, sg: number) {
+  const F = P.H.f, g = P.g, N = 32, at = (t: number, up: boolean, off: number): [number, number] => [sg * (F.eyeX + F.eyeW * t * (1 + Math.max(0, off) * 0.6)), F.eyeY + P.H.lidEdge(t, up, REST) + (up ? off : -off)];
+  const row = (up: boolean, off: (t: number) => number, a = -1, b = 1) => Array.from({ length: N + 1 }, (_, i) => { const t = lerp(a, b, i / N); return at(t, up, off(t)); });
+  const fill = (pts: [number, number][], col: string, a: number, blur: number) => { g.save(); g.filter = `blur(${P.px(blur).toFixed(2)}px)`; g.fillStyle = rgba(col, a); P.path(pts.map(p => P.p(p[0], p[1])), true); g.fill(); g.restore(); };
+  const cr = F.crease, lash = (o: (t: number) => number) => row(true, o);
+  fill([...lash(() => -0.002), ...lash(t => cr * (1.05 + 0.75 * smooth(-0.4, 0.8, t))).reverse()], m.lid, 0.62 * m.lidA, 6);              // wash of colour to just above the crease
+  P.dab(sg * (F.eyeX + F.eyeW * 0.86), F.eyeY + F.eyeTilt + cr * 1.25, 0.036, 0.02, m.lid, 0.75 * m.lidA, sg * 0.5);                      // deeper outer corner
+  P.line(lash(() => cr * 1.08).slice(5), mixc(m.lid, s.deep, 0.5), 0.55 * m.lidA, 4.4, 2.2);                                              // crease
+  P.dab(sg * (F.eyeX - F.eyeW * 0.12), F.eyeY + P.H.lidEdge(-0.1, true, REST) + cr * 0.52, 0.042, 0.011, m.shimmer, 0.42 * m.lidA); P.dab(sg * (F.eyeX - F.eyeW * 1.04), F.eyeY + P.H.lidEdge(-1, true, REST) + 0.002, 0.011, 0.009, m.shimmer, 0.45 * m.lidA);
+  // lower lash line: smoky only on the outer half
+  P.line(row(false, () => 0.004, 0.0, 1), m.lid, 0.6 * m.lidA, 5, 2.4); P.line(row(false, () => 0.0012, -0.2, 1), s.lash, 0.5 * s.liner, 2.4, 0.8);
+  // liner: hair thin at the nose, full at the outer third, then the flick
+  const [L, rise, w] = m.wing, c = at(1, true, 0), th = (t: number) => lerp(0.0016, w, Math.pow(smooth(-1.05, 0.95, t), 1.25)), top = row(true, th, -0.96, 0.9), tip: [number, number] = [c[0] + sg * L, c[1] + rise];
+  fill([...row(true, () => -0.0015, -0.96, 1), [c[0] + sg * L * 0.42, c[1] + rise * 0.24], tip, [c[0] + sg * L * 0.36, c[1] + rise * 0.36 + w * 0.8], ...top.reverse()], s.lash, s.liner, 0.55);
+}
+/** One clean tapered shape, softer at the nose, with fine hairs that follow the arch. */
+function groomedBrow(P: Painter, s: SkinSpec, sg: number) {
+  const F = P.H.f, H = P.H, g = P.g, R = P.R, N = 30, X = (t: number) => lerp(F.browIn, F.browOut, t), h = (t: number) => F.browThick * lerp(0.8, 1, smooth(0, 0.3, t)) * (1 - 0.9 * Math.pow(smooth(0.42, 1.02, t), 1.15));
+  const up: [number, number][] = [], lo: [number, number][] = []; for (let i = 0; i <= N; i++) { const t = i / N, y = H.browLine(X(t)); up.push([sg * X(t), y + h(t) * (0.8 + 0.12 * t)]); lo.push([sg * X(t), y - h(t) * (0.8 - 0.12 * t)]); }
+  const a = P.p(sg * F.browIn, F.browInY), b = P.p(sg * F.browOut, F.browOutY), shape = [...up, ...lo.slice().reverse()].map(p => P.p(p[0], p[1]));
+  for (const [blur, k] of [[3, 0.45], [1, 0.6]]) { const gr = g.createLinearGradient(a[0], a[1], b[0], b[1]); gr.addColorStop(0, rgba(s.brow, 0.3 * k)); gr.addColorStop(0.28, rgba(s.brow, k * F.browDense)); gr.addColorStop(1, rgba(s.brow, k * F.browDense)); g.save(); g.filter = `blur(${P.px(blur).toFixed(2)}px)`; g.fillStyle = gr; P.path(shape, true); g.fill(); g.restore(); }
+  g.lineCap = 'round'; for (let i = 0; i < 130; i++) { const t = Math.pow(R(), 0.95) * 0.95, o = R() * 1.5 - 0.85, x = X(t), y = H.browLine(x) + o * h(t), slope = (H.browLine(x + 0.01) - H.browLine(x)) / 0.01, an = Math.atan(slope) + lerp(0.7, 0.1, smooth(0, 0.35, t)) - 0.35 * o * smooth(0.15, 0.5, t), len = 0.019 * (0.7 + 0.5 * R()) * lerp(1, 0.8, t), p = P.p(sg * x, y), q = P.p(sg * (x + Math.cos(an) * len), y + Math.sin(an) * len * 0.75);
+    g.strokeStyle = rgba(s.brow, 0.3 + 0.45 * R()); g.lineWidth = P.px(0.9 + 0.8 * R()); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); }
+}
+/** Pencil line on the border, a lit cupid's bow and a wet shine on both lips. */
+function lipShine(P: Painter, s: SkinSpec, m: Glam) {
+  const F = P.H.f, N = 40, c = (up: boolean, t: number, a = -1, b = 1): [number, number][] => Array.from({ length: N + 1 }, (_, i) => P.H.lip(lerp(a, b, i / N), up, t, 0, REST));
+  P.line(c(true, 0.98), m.lipLine, 0.6, 2.4, 1.3); P.line(c(false, 0.98), m.lipLine, 0.5, 2.6, 1.5);
+  for (const [t, a, b, w, k] of [[0.52, -0.5, -0.02, 3.4, 0.42], [0.5, 0.06, 0.46, 3, 0.3], [0.58, -0.14, 0.1, 3, 0.3]] as const) P.line(c(false, t, a, b), '#ffe3dc', k * m.gloss, w, 1.8);
+  for (const e of [-1, 1]) P.line(c(true, 0.7, 0.14 * e, 0.42 * e), '#ffd9d2', 0.3 * m.gloss, 2.4, 1.5);
+}
 
 /** Abstract flowing script-like ink on the right side of the neck. */
 function neckTattoo(P: Painter) {

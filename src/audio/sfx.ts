@@ -3,8 +3,9 @@
 import { SR, ad, add, bq, buf, clamp, db, edges, fill, gain, hump, lerp, loudness, mix, modes, mtof, mul, noise, norm, osc, peak, pink, place, pluck, pts, sat, svf, type Chs, type Rng, type Sig, ex, sn, tanh } from './dsp.ts';
 import { applause, bed, clap, clapTogether, fingerWhistle, giggle, group, say, shout, FAMILY } from './voices.ts';
 import { bell, brass, celesta } from './instruments.ts';
+import { CUES } from './cues.ts';
 
-export interface SfxDef { n: number; lvl: number; prio: number; make: (r: Rng, v: number) => Sig | Chs | Generator<void, Chs>; bus?: 'near' | 'big' | 'crowd' | 'ui'; max?: number; group: 'ui' | 'core' | 'crowd' | 'sig'; loop?: boolean }
+export interface SfxDef { n: number; lvl: number; prio: number; make: (r: Rng, v: number) => Sig | Chs | Generator<void, Chs>; bus?: 'near' | 'big' | 'crowd' | 'ui'; max?: number; group: 'ui' | 'core' | 'crowd' | 'sig' | 'cue'; loop?: boolean }
 const S = (group: SfxDef['group'], lvl: number, prio: number, n: number, make: SfxDef['make'], o: Partial<SfxDef> = {}): SfxDef => ({ group, lvl, prio, n, make, ...o });
 
 // ---------- building blocks ----------
@@ -199,6 +200,8 @@ export const SFX = {
   applause: S('crowd', -21, 6, 2, (r) => applause(r, 2.2), { bus: 'crowd', max: 1 }), fingers: S('crowd', -25, 5, 3, fingerWhistle, { bus: 'crowd', max: 1 }), giggle: S('crowd', -23, 5, 4, giggle, { bus: 'crowd', max: 1 }),
   solo: S('crowd', -23, 4, SOLO.length, (r, v) => solo(...SOLO[v])(r), { bus: 'crowd', max: 2 }),
   bedCalm: S('crowd', -31, 0, 1, (r) => bed(r, 11, 0), { bus: 'crowd', loop: true }), bedHot: S('crowd', -25, 0, 1, (r) => bed(r, 7, 1), { bus: 'crowd', loop: true }),
+  // personality poses (cues.ts)
+  ...CUES,
 } satisfies Record<string, SfxDef>;
 export type SfxId = keyof typeof SFX | `fx_${string}`;
 

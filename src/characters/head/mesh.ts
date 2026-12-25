@@ -66,7 +66,7 @@ export function buildHeadMesh(H: Head, o: MeshOpts): HeadMesh {
   const mouthRaw = (s: number, up: boolean, k: number, e: Expr): { x: number; y: number; bulge: number } => {
     const m = H.mouth(e), a = Math.abs(s), sg = up ? 1 : -1, taper = Math.pow(Math.max(0, 1 - Math.pow(a, 3.4)), 0.6), full = m.full * (up ? 0.92 : 1.1) * taper;
     if (k < 0) { const q = H.lip(s, up, 0, 0, e); return { x: q[0] * (1 + k * 0.02), y: q[1] + sg * (-k * 0.0045 - 0.0012) * (1 - Math.pow(a, 2.4)), bulge: full * 0.42 + 0.004 * taper + k * 0.0125 - (k === K0 ? 0.012 : 0) }; }
-    if (k < lipT.length) { const t = lipT[k], t0 = 0.46, b = t < t0 ? 1 - 0.55 * ((t0 - t) / t0) ** 2 : 1 - ((t - t0) / (1 - t0)) ** 2, q = H.lip(s, up, t, 0, e); return { x: q[0], y: q[1], bulge: full * b + (t === 1 ? 0.0016 * taper : 0) }; }
+    if (k < lipT.length) { const t = lipT[k], t0 = 0.46, b = t < t0 ? 1 - 0.55 * ((t0 - t) / t0) ** 2 : 1 - ((t - t0) / (1 - t0)) ** 2, q = H.lip(s, up, t, 0, e); const lap = k === 0 && up ? F.lipSeal * taper : 0; return { x: q[0], y: q[1] - lap, bulge: full * b + (t === 1 ? 0.0016 * taper : 0) + lap }; }
     const q = H.lip(s, up, 1, outD[k - lipT.length], e); return { x: q[0], y: q[1], bulge: 0 };
   };
   const mr: number[][] = [], rows = lipT.length + outD.length;

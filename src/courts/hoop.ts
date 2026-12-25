@@ -91,7 +91,7 @@ export class Hoop {
     for (const z of [-1, 1]) Rm.push({ g: cylBetween(new THREE.Vector3(-s * 0.01, -0.1, z * 0.07), new THREE.Vector3(-s * (rd - 0.16), -0.012, z * 0.15), 0.008, 6), c: st.rim }); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, h = new THREE.TorusGeometry(0.013, 0.0032, 4, 8); h.rotateY(-a); h.translate(-s * rd + Math.cos(a) * COURT.rimR, -0.013, Math.sin(a) * COURT.rimR); Rm.push({ g: h, c: st.rim }); }
     const rimMat = litMat({ rough: 0.42, metal: 0.2 }), rim = new THREE.Mesh(mergeParts(Rm), rimMat); rim.castShadow = true; this.rimG.position.set(X, COURT.rimY, 0); this.rimG.add(rim); this.own.push(rim.geometry, rimMat);
     const netMat = litMat({ rough: 1, glow: new THREE.Color(st.net[0]).multiplyScalar(0.12) }); this.net = new Net(s * COURT.hoopX, COURT.rimY, netMat, st.net); this.net.mesh.position.set(s * COURT.hoopX, COURT.rimY, 0); this.own.push(netMat, this.net.mesh.geometry);
-    this.group.add(this.boardG, this.rimG, this.net.mesh);
+    this.boardG.userData.moves = this.rimG.userData.moves = true; this.group.add(this.boardG, this.rimG, this.net.mesh);
   }
   hit(k: number) { this.vel += k; this.swayV += k * 0.12; }
   dunk(big: boolean) { this.vel += big ? 9 : 6.5; this.swayV += big ? 0.85 : 0.55; this.net.kick(big ? -0.016 : -0.012, 0.005); }

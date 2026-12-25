@@ -15,7 +15,7 @@ states, animates and draws. Every event the sim emits is handed to the court, ef
 | Folder | Job | Start with |
 |---|---|---|
 | `src/core` | Shared types and the interface of every module | `types.ts`, `api.ts` |
-| `src/data` | The family and the move table | `roster.ts`, `moves.ts` |
+| `src/data` | The family, the move table and the personality poses | `roster.ts`, `moves.ts`, `poses.ts` |
 | `src/sim` | The whole game as pure logic | `index.ts`, then `players.ts`, `shots.ts`, `rules.ts`, `ai.ts` |
 | `src/characters` | Rig, heads, bodies, outfits, cloth and hair springs | `rig.ts`, `index.ts` |
 | `src/anim` | All movement: clips, feet, hands on the ball, faces | `index.ts` |
@@ -38,6 +38,26 @@ states, animates and draws. Every event the sim emits is handed to the court, ef
   lowered-arm pose, but animation never needs to know that.
 - **`GameEvent`** is the only way the sim tells the rest of the game that something happened.
 - **`CharacterModel.update(dt)`** runs after the animator has written the bones: face first, then springs.
+
+## Personality poses
+
+They exist only for the eyes: the sim knows nothing about them, so they can never change a match.
+
+| Part | File |
+|---|---|
+| The table: who, how long, when, props, words, effects, sounds | `src/data/poses.ts` |
+| The movement, one clip per pose | `src/anim/clipsPoseA.ts`, `clipsPoseB.ts` |
+| Places a hand goes to (mouth, screen, stick) | `src/anim/anchors.ts` |
+| Who poses when; props in hands; throwing; timing | `src/game/poses.ts` (the director) |
+| Models of the props and their screens | `src/render/poseprops.ts`, `posescreen.ts` |
+| Sparkles, crumbs, the Forex hologram | `src/render/posefx.ts` |
+| Sounds | `src/audio/cues.ts` |
+| Speech bubbles | `src/ui/bubble.ts` |
+
+- **The animator owns the clock.** `Animator.pose(id)` starts a pose and `poseT` tells how far it is; the director hangs everything else on
+  that. A pose ends at once when the ball, a move or the restart needs the body, and its props, words and effects go with it.
+- While someone walks only arms, head and face pose; on the bench the seated legs stay.
+- Props, screens and holograms share materials, are pooled, and are shown once behind the loading screen so that nothing is compiled in play.
 
 ## Time
 
@@ -71,6 +91,8 @@ sound device. A browser only allows sound after the first key press or click.
 `localStorage` keys start with `daniels-hoops`. Broken data is repaired, and if storage is blocked the game runs from memory.
 
 ## Building the single file
+
+`package.json` holds the version. `vite.config.ts` puts it into `src/version.ts` (logo) and the page title.
 
 `vite.config.ts` uses `vite-plugin-singlefile`. Locked dependencies and generated art make the build repeatable: the same commit gives a
 byte-identical `dist/index.html` (see the release checklist).

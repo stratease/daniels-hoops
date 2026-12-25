@@ -2,6 +2,7 @@
 import type * as THREE from 'three';
 import type { CharId, OutfitId, CharDef } from '../data/roster';
 import type { ActionId } from '../data/moves';
+import type { PoseCue, PoseFx, PoseId } from '../data/poses';
 import type { Rig } from '../characters/rig';
 import type { BallState, CourtId, Difficulty, GameEvent, HumanId, MatchConfig, MatchState, PadInput, PlayerState, TeamId, Vec3 } from './types';
 
@@ -31,6 +32,11 @@ export interface Animator {
   update(dt: number, p: PlayerState, ctx: AnimContext): void;    // positions model.object and writes every bone + face; ends with model.update(dt)
   play(action: ActionId, variant?: number): void;                 // menu / sideline use without a sim player
   updateSolo(dt: number): void;                                   // drives play()
+  /** Lays a personality pose (src/data/poses.ts) over the current action; null ends it. It ends by itself when it is over or the player is needed. */
+  pose(id: PoseId | null, rate?: number): void;
+  readonly poseT: number;                                         // seconds into the running pose, -1 = none
+  /** Centre of a palm (0 left, 1 right) in the character's own space after the last update: x y z, then the hand's rotation x y z w. */
+  palm(hand: 0 | 1, out: Float64Array): void;
 }
 //   export function createAnimator(model: CharacterModel, def: CharDef): Animator
 
@@ -66,6 +72,8 @@ export interface Fx {
   onEvent(e: GameEvent, state: MatchState): void;
   update(dt: number, state: MatchState | null): void;
   clear(): void;
+  /** One effect of a personality pose, attached to a bone or object. `tall` = the character's height. Set `dead` on the result to end it early. `stage` = holograms float in front of the belly instead of beside the person. */
+  pose(k: PoseFx, follow: THREE.Object3D, tall: number, stage?: boolean): { dead: boolean };
 }
 //   export function createFx(quality: Quality): Fx      (src/render/fx.ts)
 //   export function createBall(skin: string): { object: THREE.Object3D; update(b: BallState, dt: number): void; setSkin(s: string): void }   (src/render/ball.ts)
@@ -91,6 +99,7 @@ export interface Audio {
   ui(s: 'move' | 'ok' | 'back' | 'lock' | 'buy' | 'deny' | 'start'): void;
   setVolumes(v: { master: number; music: number; sfx: number }): void;
   duck(on: boolean): void;                                        // pause menu
+  cue(c: PoseCue, gain?: number): void;                           // little sounds of the personality poses
 }
 
 // ---------- ui (src/ui/index.ts) ----------
@@ -118,5 +127,8 @@ export interface UI {
   onEvent(e: GameEvent, state: MatchState): void;                 // callouts
   gameOver(state: MatchState, setup: MatchSetup): void;
   loading(p: number, text?: string): void;                        // 0..1, 1 hides
+  /** Speech bubbles, a few fixed slots. text null = away. side: -1 / 1 = left / right of the head. */
+  bubble(slot: number, text: string | null, color?: string, side?: -1 | 1, small?: boolean): void;
+  bubbleAt(slot: number, x: number, y: number, r: number): void;  // every frame: centre of the head and its radius in CSS pixels
 }
 //   export function createUI(root: HTMLElement, host: GameHost, input: Input, audio: Audio): UI

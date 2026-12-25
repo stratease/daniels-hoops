@@ -25,9 +25,12 @@ function mergeCasters(group: THREE.Group): THREE.BufferGeometry[] {
   return out;
 }
 
+/** Fixes everything in place, so the renderer has no matrix work with it. What does move says so with `userData.moves`. */
+function settle(group: THREE.Group) { group.updateMatrixWorld(true); group.traverse(o => { if (!o.userData.moves) o.matrixAutoUpdate = false; }); }
+
 export interface Parts { group: THREE.Group; u: BakedUniforms; floor: Floor; hoops: HoopStyle; board: Scoreboard; box: Boombox; wind: number; sky?: Record<string, THREE.IUniform>; tick?(dt: number, time: number, hype: number, s: MatchState | null): void; event?(e: GameEvent, s: MatchState): void }
 export function makeView(p: Parts): CourtView {
-  const L = new Hoop(-1, p.hoops), R = new Hoop(1, p.hoops); p.group.add(L.group, R.group, p.board.mesh, p.box.group, p.floor.mesh); const casters = mergeCasters(p.group); let time = 0, hype = 0, bump = 0;
+  const L = new Hoop(-1, p.hoops), R = new Hoop(1, p.hoops); p.group.add(L.group, R.group, p.board.mesh, p.box.group, p.floor.mesh); const casters = mergeCasters(p.group); settle(p.group); let time = 0, hype = 0, bump = 0;
   const near = (x: number) => (x > 0 ? R : L);
   return {
     group: p.group, sideline: sidelineSpots(),

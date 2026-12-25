@@ -1,6 +1,6 @@
 {
   "name": "daniels-hoops",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Daniels Hoops: 2-player family streetball",
@@ -11,7 +11,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "release": "node tools/release.mjs",
+    "build:tag": "node tools/build-tag.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"

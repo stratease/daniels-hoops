@@ -64,7 +64,19 @@ void main() {
   c += ( hash( gl_FragCoord.xy + fract( time ) * 311.0 ) - 0.5 ) * ( g0.w * ( 1.0 - l * 0.6 ) + 1.0 / 255.0 );
   gl_FragColor = vec4( c, 1.0 ); }`;
 
-const pass = (frag: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
+// three.js rebuilds and uploads every skeleton once per render() call. Bones cannot move between the mirror and the picture, so once per draw() is enough,
+// and a character that did not move since the last upload (the sideline is animated in turns) needs none.
+let pass = 0, passes = 0; const posed = new WeakMap<THREE.Skeleton, number>(), bone = new THREE.Matrix4();
+THREE.Skeleton.prototype.update = function () {
+  if (pass) { if (posed.get(this) === pass) return; posed.set(this, pass); }
+  const { bones, boneInverses } = this, d = this.boneMatrices!, e = bone.elements, n = bones.length; let moved = false;
+  for (let i = 0, o = 0; i < n; i++, o += 16) { bone.multiplyMatrices(bones[i].matrixWorld, boneInverses[i]); for (let k = 0; k < 16; k++) { const v = Math.fround(e[k]); if (d[o + k] !== v) { d[o + k] = v; moved = true; } } }
+  if (moved && this.boneTexture) this.boneTexture.needsUpdate = true;
+};
+
+/** Names of a character's meshes (characters/index.ts, characters/head), in drawing order. */
+const PARTS = new Map(['bodySkin', 'headSkin', 'headWet', 'hair', 'headwear', 'outfit'].map((n, i) => [n, i]));
+const shader = (frag: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
 
 /** Prefiltered environment for a look: gradient dome plus a few light cards. */
 function buildEnv(p: THREE.PMREMGenerator, look: Look): THREE.WebGLRenderTarget {
@@ -85,6 +97,10 @@ export function createGameRenderer(canvas: HTMLCanvasElement, quality: Quality):
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false;
   renderer.setClearColor(0x0b0e16, 1); renderer.setPixelRatio(1);
+  // People first, all skins together, then all hair and so on: every change of program sends the camera and all lights again, and the floor behind people is not shaded for nothing.
+  // The parts of one person stay in the order they are created in: along a seam, where two parts touch, the last one drawn wins. Everything else keeps the order of three.js.
+  const rank = (o: THREE.Object3D) => PARTS.get(o.name) ?? PARTS.size;
+  renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || rank(a.object) - rank(b.object) || a.material.id - b.material.id || a.materialVariant - b.materialVariant || a.z - b.z || a.id - b.id);
   // Fetching shader logs blocks for seconds on ANGLE. Add ?gldebug to the address to get them back.
   renderer.debug.checkShaderErrors = /gldebug/.test(location.search);
   const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -96,9 +112,9 @@ export function createGameRenderer(canvas: HTMLCanvasElement, quality: Quality):
   const tri = new THREE.BufferGeometry();
   tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); tri.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 2, 0, 0, 2]), 2));
   const quad = new THREE.Mesh(tri); quad.frustumCulled = false; const qScene = new THREE.Scene(); qScene.add(quad); qScene.matrixWorldAutoUpdate = false; const qCam = new THREE.Camera();
-  const down = pass(DOWN, { src: { value: null }, px: { value: new THREE.Vector2() }, thr: { value: new THREE.Vector3() }, first: { value: 1 } });
-  const up = pass(UP, { src: { value: null }, add: { value: null }, px: { value: new THREE.Vector2() }, mixK: { value: 1 } });
-  const comp = pass(COMP, { src: { value: null }, bloom: { value: null }, bloomK: { value: 0.5 }, g0: { value: new THREE.Vector4() }, shadows: { value: new THREE.Vector3() }, highs: { value: new THREE.Vector3() }, gain: { value: new THREE.Vector3() },
+  const down = shader(DOWN, { src: { value: null }, px: { value: new THREE.Vector2() }, thr: { value: new THREE.Vector3() }, first: { value: 1 } });
+  const up = shader(UP, { src: { value: null }, add: { value: null }, px: { value: new THREE.Vector2() }, mixK: { value: 1 } });
+  const comp = shader(COMP, { src: { value: null }, bloom: { value: null }, bloomK: { value: 0.5 }, g0: { value: new THREE.Vector4() }, shadows: { value: new THREE.Vector3() }, highs: { value: new THREE.Vector3() }, gain: { value: new THREE.Vector3() },
     vig: { value: new THREE.Vector4() }, flash: { value: new THREE.Vector4() }, chroma: { value: 0 }, time: { value: 0 }, px: { value: new THREE.Vector2() }, sharp: { value: 0 }, aspect: { value: 1.78 }, toneMappingExposure: { value: 1 } });
   const blit = (m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(qScene, qCam); };
 
@@ -112,7 +128,7 @@ export function createGameRenderer(canvas: HTMLCanvasElement, quality: Quality):
     if (w !== outW || h !== outH) { renderer.setSize(w, h, false); outW = w; outH = h; }
     freeTargets(); if (q === 'low') return;
     const iw = Math.round(w * scale), ih = Math.round(h * scale), hdr = q === 'high';
-    main = new THREE.WebGLRenderTarget(iw, ih, { samples: 4, type: hdr ? THREE.HalfFloatType : THREE.UnsignedInt101111Type, format: hdr ? THREE.RGBAFormat : THREE.RGBFormat, depthBuffer: true, generateMipmaps: false });
+    main = new THREE.WebGLRenderTarget(iw, ih, { samples: 4, type: hdr ? THREE.HalfFloatType : THREE.UnsignedInt101111Type, format: hdr ? THREE.RGBAFormat : THREE.RGBFormat, depthBuffer: true, resolveDepthBuffer: false, generateMipmaps: false });   // nobody reads the depth afterwards, so only the colour is resolved
     const n = hdr ? 6 : 5; let mw = iw, mh = ih;
     for (let i = 0; i < n; i++) { mw = Math.max(2, mw >> 1); mh = Math.max(2, mh >> 1); const o = { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, depthBuffer: false } as const;
       mips.push(new THREE.WebGLRenderTarget(mw, mh, o)); if (i < n - 1) ups.push(new THREE.WebGLRenderTarget(mw, mh, o)); }
@@ -147,10 +163,11 @@ export function createGameRenderer(canvas: HTMLCanvasElement, quality: Quality):
     scene.traverse(o => { if ((o as THREE.Light).isLight && !lit.has(o)) { if (o.visible) { o.visible = false; off.push(o); } return; } if (!o.visible) { o.visible = true; vis.push(o); } if (o.frustumCulled) { o.frustumCulled = false; cull.push(o); } });
     try { f(); } finally { for (const o of vis) o.visible = false; for (const o of off) o.visible = true; for (const o of cull) o.frustumCulled = true; }
   };
-  /** Mirrors first, then the picture. One matrix update serves both. */
+  /** Mirrors first, then the picture. One matrix update serves both; hidden actors and still scenery (matrixAutoUpdate off) cost nothing. The scene itself never moves.
+   *  Whoever is not animated every frame sets `userData.still = false` after moving: it then costs nothing until it moves again. */
   const draw = (scene: THREE.Scene, camera: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null, force = false) => {
-    const auto = scene.matrixWorldAutoUpdate; if (auto) scene.updateMatrixWorld(); if (!camera.parent) camera.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false;
-    try { runPrepasses(renderer, scene, camera, force); renderer.setRenderTarget(to); renderer.render(scene, camera); } finally { scene.matrixWorldAutoUpdate = auto; }
+    const auto = scene.matrixWorldAutoUpdate; if (auto) for (const c of scene.children) if (c.visible && !c.userData.still) { c.updateMatrixWorld(); if (c.userData.still === false) c.userData.still = true; } if (!camera.parent) camera.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false; pass = ++passes;
+    try { runPrepasses(renderer, scene, camera, force); renderer.setRenderTarget(to); renderer.render(scene, camera); } finally { scene.matrixWorldAutoUpdate = auto; pass = 0; }
   };
   /** Builds every program the scene, its shadows and the post chain need, in parallel, without freezing the page. */
   async function compile(scene: THREE.Scene, camera: THREE.PerspectiveCamera): Promise<void> {

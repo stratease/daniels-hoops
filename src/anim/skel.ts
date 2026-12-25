@@ -1,6 +1,6 @@
 // Skeleton solve in character space (origin at the feet, +Z forward, +X left): FK from channels, two-bone IK, then local rotations for the rig.
 import { BONES, PARENT, type BoneName, type Rig } from '../characters/rig';
-import { type F, clamp, qBasis, qCopy, qId, qLocal, qMul, qNlerp, qRotX, qRotY, qRotZ, qVec, vNorm } from './math';
+import { type F, clamp, len2, qBasis, qCopy, qId, qLocal, qMul, qNlerp, qRotX, qRotY, qRotZ, qVec, vNorm } from './math';
 
 export const B = Object.fromEntries(BONES.map((n, i) => [n, i])) as Record<BoneName, number>;
 const PAR = Int8Array.from(BONES.map(n => (PARENT[n] ? BONES.indexOf(PARENT[n]!) : -1)));
@@ -14,7 +14,7 @@ export class Skel {
   constructor(public rig: Rig) {
     const j = rig.joints, m = rig.metrics;
     BONES.forEach((n, i) => { const p = PARENT[n], a = j[n], b = p ? j[p] : [0, 0, 0]; for (let k = 0; k < 3; k++) this.off[i * 3 + k] = a[k] - b[k]; });
-    this.th = Math.hypot(this.off[B.shinL * 3 + 1], this.off[B.shinL * 3 + 2]); this.sh = Math.hypot(this.off[B.footL * 3 + 1], this.off[B.footL * 3 + 2]);
+    this.th = len2(this.off[B.shinL * 3 + 1], this.off[B.shinL * 3 + 2]); this.sh = len2(this.off[B.footL * 3 + 1], this.off[B.footL * 3 + 2]);
     this.leg = this.th + this.sh; this.ua = m.upperArm; this.fa = m.foreArm; this.arm = m.upperArm + m.foreArm; this.ankle = j.footL[1]; this.toeH = j.toeL[1];
     this.footF = j.toeL[2] - j.footL[2]; this.heelB = 0.035 * rig.body.height; this.palm = m.palm; this.palmT = rig.body.handLen * 0.1; this.hh = rig.body.headH;
     for (let i = 0; i < ORDER; i++) { qId(this.gq, i * 4); qId(this.lq, i * 4); }
@@ -64,7 +64,7 @@ export class Skel {
   }
   /** Rotation of a leg bone: rest direction of `child` offset -> t[d..], X -> hinge. */
   private hinge(b: number, childOff: number, d: number, h: number): void {
-    const t = this.t, q = this.q, oy = this.off[childOff + 1], oz = this.off[childOff + 2], n = 1 / Math.hypot(oy, oz), ry = oy * n, rz = oz * n;
+    const t = this.t, q = this.q, oy = this.off[childOff + 1], oz = this.off[childOff + 2], n = 1 / len2(oy, oz), ry = oy * n, rz = oz * n;
     // basis (h, d, h x d) times transpose of (X, r, X x r)
     const zx = t[h + 1] * t[d + 2] - t[h + 2] * t[d + 1], zy = t[h + 2] * t[d] - t[h] * t[d + 2], zz = t[h] * t[d + 1] - t[h + 1] * t[d];
     const yx = t[d] * ry - zx * rz, yy = t[d + 1] * ry - zy * rz, yz = t[d + 2] * ry - zz * rz, wx = t[d] * rz + zx * ry, wy = t[d + 1] * rz + zy * ry, wz = t[d + 2] * rz + zz * ry;

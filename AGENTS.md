@@ -11,6 +11,8 @@ for the area you are changing: [design](docs/GAME-DESIGN.md), [architecture](doc
     npm run typecheck
     npm test             # everything; one file: npx vitest run tests/sim.match.test.ts
     npm run build        # type check + dist/index.html. EMPTIES dist/, including any zip in it
+    npm run release -- 1.2.0 "What is new"   # checks, builds, commits the number and tags v1.2.0. Never pushes
+    npm run build:tag -- v1.0.0              # rebuilds an old version into releases/
 
 ## Never break these
 
@@ -29,6 +31,8 @@ for the area you are changing: [design](docs/GAME-DESIGN.md), [architecture](doc
 8. **No real brands,** team names or other games' names or logos. Shoe marks and signs are our own.
 9. **Game text uses no pronouns** for the characters: use names, or "they".
 10. **Children stay children:** modest clothes, playful moves.
+11. **Tags are never moved.** `package.json` holds the version, the title shows it, the git tag repeats it. A new build for the family is a
+    new version: small fixes raise the last number, additions the middle one. Describe it in `CHANGELOG.md`.
 
 ## Conventions
 

@@ -6,6 +6,13 @@ export const sat = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const smooth = (a: number, b: number, v: number) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const wrapPi = (a: number) => { a = (a + Math.PI) % (2 * Math.PI); return a < 0 ? a + Math.PI : a - Math.PI; };
+/** Lengths. Math.hypot guards against overflow that metres never reach, at ten times the cost. */
+export const len2 = (x: number, y: number) => Math.sqrt(x * x + y * y);
+export const len3 = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z);
+export const len4 = (x: number, y: number, z: number, w: number) => Math.sqrt(x * x + y * y + z * z + w * w);
+/** exp(-a), remembered: everybody in a frame asks for the same few half-lives. The slot is only a guess, the full key decides, so the result is exact. */
+const EK = new Float64Array(256).fill(-1), EV = new Float64Array(256);
+const fall = (a: number) => { const k = (a * 1777) & 255; if (EK[k] !== a) { EK[k] = a; EV[k] = Math.exp(-a); } return EV[k]; };
 export const frac = (v: number) => v - Math.floor(v);
 
 export function qMul(o: F, oi: number, a: F, ai: number, b: F, bi: number): void {
@@ -68,7 +75,7 @@ export function vNorm(v: F, i: number, fx = 0, fy = 1, fz = 0): number {
 }
 /** Exact critically damped spring towards `goal`. x at i, velocity in v at i. h = half-life in seconds. */
 export function spring(x: F, v: F, i: number, goal: number, h: number, dt: number): void {
-  const y = 1.38629436 / h, j0 = x[i] - goal, j1 = v[i] + j0 * y, e = Math.exp(-y * dt);
+  const y = 1.38629436 / h, j0 = x[i] - goal, j1 = v[i] + j0 * y, e = fall(y * dt);
   x[i] = e * (j0 + j1 * dt) + goal; v[i] = e * (v[i] - j1 * y * dt);
 }
 /** Under-damped spring (semi-implicit, sub-stepped) for overshoot and jiggle. f = Hz, z = damping ratio. */
@@ -76,4 +83,4 @@ export function wobble(x: F, v: F, i: number, goal: number, f: number, z: number
   const n = dt > 0.012 ? Math.ceil(dt / 0.012) : 1, h = dt / n, w = 6.2831853 * f;
   for (let k = 0; k < n; k++) { v[i] = (v[i] + h * w * w * (goal - x[i])) / (1 + 2 * h * z * w + h * h * w * w); x[i] += h * v[i]; }
 }
-export const damp = (h: number, dt: number) => 1 - Math.exp((-0.69314718 * dt) / h);
+export const damp = (h: number, dt: number) => 1 - fall((0.69314718 * dt) / h);

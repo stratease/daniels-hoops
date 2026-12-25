@@ -1,6 +1,6 @@
 // Shared tailoring: context, atlas layout, and trims (rims, bands, patches, cords, buttons) that ride on a garment's surface.
 import type { Quality } from '../../core/api';
-import { Builder, type Sheet, type VD } from './mesh';
+import { Builder, type Sheet, type VD, type Weigh } from './mesh';
 import type { Phys } from './physique';
 import { NB, type Bind, type HemRing, weights } from './skeleton';
 import { add, cross, norm, sub, TAU, type RGB, type V3 } from './util';
@@ -27,7 +27,7 @@ export interface EdgeV { p: number; q: number; d: VD }
 export type Prof = [along: number, out: number, shade: number];
 /** Extrudes a cross-section from an open edge. `along` runs past the edge, `out` along the surface normal.
  *  `up` tells whether the edge is the upper end of the grid (neck) or the lower one (hem, cuff). */
-export function profile(b: Builder, segs: EdgeV[][], prof: Prof[], o: { up: boolean; stick?: boolean; start?: boolean; d?: (d: VD, k: number, i: number) => VD; close?: (i: number, p: V3, e: V3, n: V3) => V3; closeShade?: number }): number[][][] {
+export function profile(b: Builder, segs: EdgeV[][], prof: Prof[], o: { up: boolean; stick?: boolean; start?: boolean; d?: (d: VD, k: number, i: number) => VD; close?: (i: number, p: V3, e: V3, n: V3) => V3; closeShade?: number; /** Weights of the closing ring, when it rests on something else than the cloth. */ closeOn?: Weigh }): number[][][] {
   if (b.lod && prof.length > 5) { const cut = prof.length > 6 ? 5 : prof[4][0] > 0 ? 2 : 4; prof = prof.filter((_, i) => i !== 1 && i !== cut); } // the outer lip keeps its thickness
   const made = new Map<number, { e: V3; n: V3; pts: number[] }>(); const nSeg = segs.length, flat = segs.flat(); const ring = [...new Set(flat.map(x => x.p))];
   const closed = nSeg > 1 || segs[0][0].p === segs[0][segs[0].length - 1].p; const qOf = new Map(flat.map(x => [x.p, x.q]));
@@ -35,7 +35,7 @@ export function profile(b: Builder, segs: EdgeV[][], prof: Prof[], o: { up: bool
     const m = ring.length, a = b.P(ring[closed ? (i + m - 1) % m : Math.max(0, i - 1)]), c = b.P(ring[closed ? (i + 1) % m : Math.min(m - 1, i + 1)]), P = b.P(p);
     const dir = sub(c, a); let e = norm(sub(P, b.P(qOf.get(p)!))); const n = norm(o.up ? cross(dir, e) : cross(e, dir)); e = norm(o.up ? cross(n, dir) : cross(dir, n));
     const pts = prof.map(([al, ou]) => { const w: V3 = [P[0] + e[0] * al + n[0] * ou, P[1] + e[1] * al + n[1] * ou, P[2] + e[2] * al + n[2] * ou]; return o.stick ? b.ptOn(w, [p], [1]) : b.pt(w); });
-    if (o.close) { const w = o.close(i, P, e, n); pts.push(b.pt(w)); }
+    if (o.close) { const w = o.close(i, P, e, n), was = b.weigh; b.weigh = o.closeOn ?? was; pts.push(b.pt(w)); b.weigh = was; }
     made.set(p, { e, n, pts });
   });
   const levels = prof.length + (o.close ? 1 : 0); const out: number[][][] = [];

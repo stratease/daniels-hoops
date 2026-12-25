@@ -3,11 +3,12 @@ import type { HumanId } from '../core/types';
 import type { App } from './app';
 import { h, icon } from './dom';
 import { ballImage, torn } from './textures';
+import { VERSION } from '../version';
 
 export function logo(cls = ''): HTMLElement {
   const ball = () => h('span.lball', { style: `background-image:url(${ballImage('classic', 200)})` });
-  return h('div.logo' + (cls ? '.' + cls : ''), { role: 'img', 'aria-label': 'Daniels Hoops, family streetball' },
-    h('div.lbrush'), h('div.l1', null, 'DANIELS'), h('div.l2', null, 'H', ball(), ball(), 'PS'), h('div.ltag', null, 'family streetball'));
+  return h('div.logo' + (cls ? '.' + cls : ''), { role: 'img', 'aria-label': `${VERSION} Daniels Hoops, family streetball` },
+    h('div.lbrush'), h('div.lver', null, VERSION), h('div.l1', null, 'DANIELS'), h('div.l2', null, 'H', ball(), ball(), 'PS'), h('div.ltag', null, 'family streetball'));
 }
 export const cash = (n: number, cls = '') => h('span.cash' + (cls ? '.' + cls : ''), null, h('b', null, '$'), String(n));
 /** Slanted section header with a spray tag behind it. */

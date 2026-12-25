@@ -39,6 +39,26 @@ What it was asked to be, in order of importance:
   standing it is a pump fake.
 - **Fairness:** humans and bots go through the same code, and bots only press the same buttons. Stats make people different, not unbeatable.
 
+## Personality
+
+Everybody has poses that only they would do, with a speech bubble when words help:
+
+| Who | Favourite | Also |
+|---|---|---|
+| Daddy | Sips a coffee, throws it away: "Rocket fuel!" | Grill master, flexing |
+| Mommy | Beauty-queen pose with glow and sparkles | "Clock it", pageant wave, kiss, twirl |
+| Grandma | "Etin mbakara!" with the walking stick | Strolls and walks with the stick, slipper warning |
+| Jeremiah | Films, edits and posts a clip on the phone | Selfie, dance, counting views |
+| Wealth | Checks the look in a gold mirror | Model poses, shoe check |
+| Frednard | "My battery died.", then trades Forex with live charts | Market crash, business call |
+| Favour | Smiles and waves innocently | Heart hands, shy sway, curtsy |
+| Bright | Eats biscuits | Two at once, sharing one, being cool |
+| Nathan | "A B C D E F G..." | Chocolate milk, cartoons on the tablet |
+| Robert | Drinks milk from a baby bottle | A very big burp, a nap |
+
+They appear on character select (cycling at random), before the tip-off, after baskets, on the sideline and on the victory stage. They never
+delay the game and never cover the ball: play always wins.
+
 ## Modes
 
 | Mode | Players | What |
@@ -63,6 +83,8 @@ and the family on the sideline making noises, never words. No famous melodies.
 |---|---|
 | Height, build, stats, nickname, tagline | `src/data/roster.ts` |
 | How long a move takes, its key moment, its hype | `src/data/moves.ts` |
+| Poses, catch-phrases, props | `src/data/poses.ts` |
+| How often poses appear | `src/game/poses.ts`, `cheer` and `showOff` in `src/game/game.ts` |
 | Court size, rim height, three-point line | `COURT` in `src/core/types.ts` |
 | Shot meter, dunk range, dunk choice | `src/sim/shots.ts` |
 | Running, turbo, tricks, steals, blocks | `src/sim/players.ts` |

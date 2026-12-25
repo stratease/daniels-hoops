@@ -12,13 +12,15 @@ export interface Face {
   // soft tissue
   cheekBone: number; cheekBoneY: number; cheekFat: number; cheekFatY: number; jowl: number; jawAngle: number; temple: number; muzzle: number; chinBall: number; chinCleft: number; browRidge: number; fold: number; mentolabial: number;
   // eyes
-  eyeX: number; eyeW: number; eyeUp: number; eyeLo: number; eyeTilt: number; eyePeak: number; eyeR: number; eyeDeep: number; crease: number; smileLid: number; hood: number; bag: number; socket: number; iris: number;
+  eyeX: number; eyeW: number; eyeUp: number; eyeLo: number; eyeTilt: number; eyePeak: number; eyeR: number; eyeDeep: number; crease: number; smileLid: number; /** Lips stay closed up to a clear smile, then part quickly. */ lipSnap?: boolean; hood: number; bag: number; socket: number; iris: number;
   // brows (painted and lightly raised)
   browIn: number; browOut: number; browInY: number; browPeakY: number; browOutY: number; browPeakT: number; browThick: number; browDense: number;
   // nose
   nasionY: number; nasionZ: number; bridgeW: number; noseProj: number; tipY: number; tipR: number; tipW: number; alarW: number; alarY: number; alarR: number; alarZ: number; nostril: number; noseHump: number; septum: number;
   // mouth
   mouthW: number; lipUp: number; lipLo: number; lipFull: number; bow: number; cornerUp: number; smirk: number; mouthLine: number; philtrum: number; dimple: number;
+  smileW: number; smileGap: number; smileJaw: number; apple: number; lipSeal: number;   // full smile: extra width, upper lip lift, jaw drop, cheek lift; how far the upper lip laps over the lower
+  lash: number; eyeIn: number;                                        // upper lash length; how far the eyeball sits towards the nose
   // ears
   earY: number; earH: number; earW: number; earOut: number; earZ: number; earLobe: number;
   // resting expression baked into the bind shape
@@ -62,7 +64,7 @@ export class Head {
       const h0 = KV[i] - KV[i - 1], h1 = KV[i + 1] - KV[i], d0 = (R[i][c] - R[i - 1][c]) / h0, d1 = (R[i + 1][c] - R[i][c]) / h1; return (d0 * h1 + d1 * h0) / (h0 + h1); }));
     this.zEyePlane = this.frontZ(F.eyeX, F.eyeY);
     this.noseTipZ = this.frontZ(0, F.noseY) + F.noseProj;
-    const cx = F.eyeX - 0.006, ez = this.zEyePlane - F.eyeDeep - F.eyeR; this.eyeC = [cx, F.eyeY + this.lidEdge(0, true, F.rest) - 0.62 * F.iris, ez];   // upper lid always covers the top of the iris
+    const cx = F.eyeX - F.eyeIn, ez = this.zEyePlane - F.eyeDeep - F.eyeR; this.eyeC = [cx, F.eyeY + this.lidEdge(0, true, F.rest) - 0.62 * F.iris, ez];   // upper lid always covers the top of the iris
   }
   private earA: V3 | null = null;
   private get earAnchor(): V3 { if (!this.earA) { let v = 0.55; for (let i = 0; i < 30; i++) v += (this.f.earY - this.base(1.62, v)[1]) * 0.5; this.earA = this.base(Math.PI / 2 - this.f.earZ / this.f.cheekW, v); } return this.earA; }
@@ -130,10 +132,10 @@ export class Head {
   }
   mouth(e: Expr) {
     const F = this.f, g = Math.max(0, e.smile), fr = Math.max(0, -e.smile), o = clamp(e.open);
-    return { w: F.mouthW * (1 + g * 0.4 - fr * 0.04 - o * 0.1 * (1 - g * 0.6)), corner: F.cornerUp + g * 0.034 - fr * 0.022 - o * 0.02 * (1 - g * 0.7), up: F.lipUp * (1 - g * 0.2 - fr * 0.05), lo: F.lipLo * (1 - g * 0.12), y: F.mouthY + g * 0.006,
-      gapU: 0.026 * smooth(0.5, 0.92, g) + o * 0.022, back: -g * 0.02, full: F.lipFull * (1 - g * 0.22 - o * 0.1) };
+    return { w: F.mouthW * (1 + g * F.smileW - fr * 0.04 - o * 0.1 * (1 - g * 0.6)), corner: F.cornerUp + g * 0.034 - fr * 0.022 - o * 0.02 * (1 - g * 0.7), up: F.lipUp * (1 - g * 0.2 - fr * 0.05), lo: F.lipLo * (1 - g * 0.12), y: F.mouthY + g * 0.006,
+      gapU: F.smileGap * smooth(0.5, 0.92, g) + o * 0.022, back: -g * 0.02, full: F.lipFull * (1 - g * 0.22 - o * 0.1) };
   }
-  jaw(e: Expr) { return clamp(e.open) * 0.3 + 0.042 * smooth(0.5, 1, e.smile); }
+  jaw(e: Expr) { return clamp(e.open) * 0.3 + this.f.smileJaw * smooth(0.5, 1, e.smile); }
   /** Rotation of the lower jaw about the hinge, weighted. */
   jawMove(p: V3, w: number, e: Expr): V3 {
     const a = this.jaw(e) * w; if (a === 0) return p; const c = Math.cos(a), s = Math.sin(a), dy = p[1] - HINGE.y, dz = p[2] - HINGE.z;
@@ -232,7 +234,7 @@ export class Head {
     // mouth corner pull, fading over the cheek
     const cw = gauss2(ax - F.mouthW, p[1] - lineY, 0.085, 0.075) * front, wx = Math.min(1, ax / (F.mouthW * 0.5));
     q[0] += sg * (m.w - F.mouthW) * cw * wx; q[1] += (m.corner - F.cornerUp) * cw * s * s; q[2] += m.back * cw * s;
-    if (g > 0) { const ck = gauss2(ax - F.cheekW * 0.66, p[1] - (F.noseY + 0.05), 0.075, 0.065) * front * g; q[1] += 0.022 * ck; q[2] += 0.02 * ck; q[0] += sg * 0.012 * ck;
+    if (g > 0) { const ck = gauss2(ax - F.cheekW * 0.66, p[1] - (F.noseY + 0.05), 0.075, 0.065) * front * g * F.apple; q[1] += 0.022 * ck; q[2] += 0.02 * ck; q[0] += sg * 0.012 * ck;
       const fx = F.mouthW + 0.05, fd = gauss2(ax - fx, p[1] - (F.mouthY + 0.045), 0.016, 0.055) * front * g; q[2] -= 0.007 * fd;
       const al = gauss2(ax - F.alarW, p[1] - F.alarY, 0.03, 0.03) * front * g; q[0] += sg * 0.006 * al; q[1] += 0.004 * al; }
     // upper lip lift

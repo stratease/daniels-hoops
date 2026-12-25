@@ -46,18 +46,18 @@ export function legPoint(c: Ctx, s: number, phi: number, r: number): V3 {
   return mix(xf(bind.M.thighL, x, -s * ph.thLen, z), xf(bind.M.shinL, x, -(s - 1) * ph.shLen, z), sstep(0.92, 1.08, s));
 }
 export function buildSkinLeg(c: Ctx, from: number, to: number, shadeAt: number) {
-  const { sk: b, ph, q } = c; b.weigh = c.w.lower; const n = q > 0.8 ? 16 : q > 0.55 ? 14 : 10; const all = q > 0.8 ? [0.4, 0.65, 0.85, 0.94, 1.04, 1.14, 1.28, 1.46, 1.68, 1.9, 2] : [0.4, 0.7, 0.88, 1, 1.12, 1.28, 1.5, 1.75, 2]; const ss = [from, ...all.filter(s => s > from + 0.03 && s < to - 0.03), to];
+  const { sk: b, ph, q } = c; b.weigh = c.w.lower; c.w.oneLeg(9); const n = q > 0.8 ? 16 : q > 0.55 ? 14 : 10; const all = q > 0.8 ? [0.4, 0.65, 0.85, 0.94, 1.04, 1.14, 1.28, 1.46, 1.68, 1.9, 2] : [0.4, 0.7, 0.88, 1, 1.12, 1.28, 1.5, 1.75, 2]; const ss = [from, ...all.filter(s => s > from + 0.03 && s < to - 0.03), to];
   const rows = ss.map(s => Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU; const cap = gauss(s - 0.97, 0.07) * clamp(Math.cos(a)) * 0.05 * ph.leg(1, 0); return b.pt(legPoint(c, s, a, ph.leg(s, a) + cap)); }));
   const v = rows.map((r, j) => Array.from({ length: n + 1 }, (_, k) => { const i = (n / 2 + k) % n, s = ss[j], cs = Math.cos((i / n) * TAU); const ao = clamp(0.45 + (s - shadeAt) * 2.4, 0.4, 1) * (1 - 0.1 * gauss(s - 1, 0.08) * (cs > 0 ? 1 : -0.3)); return b.vt(r[i], { u: 0.75, v: 0.5, s: 0, t: 0, layer: 0, wr: 0, c: [ao, ao, ao] }); }));
-  for (let j = 0; j + 1 < v.length; j++) b.strip(v[j + 1], v[j]);
+  for (let j = 0; j + 1 < v.length; j++) b.strip(v[j + 1], v[j]); c.w.oneLeg(-1e9);
 }
 export function buildSock(c: Ctx, top: number, col: RGB, o: { slouch?: number; stripe?: RGB } = {}) {
-  const { b, ph, q } = c; b.weigh = c.w.lower; const n = q > 0.8 ? 16 : 10; const ss: number[] = []; const N = q > 0.8 ? 5 : 3; for (let i = 0; i <= N; i++) ss.push(lerp(2, top, i / N)); const th = 0.0028 * ph.H + 0.001;
+  const { b, ph, q } = c; b.weigh = c.w.lower; c.w.oneLeg(9); const n = q > 0.8 ? 16 : 10; const ss: number[] = []; const N = q > 0.8 ? 5 : 3; for (let i = 0; i <= N; i++) ss.push(lerp(2, top, i / N)); const th = 0.0028 * ph.H + 0.001;
   const rows = ss.map((s, j) => Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU; const sl = (o.slouch ?? 0.4) * 0.0035 * ph.H * noise(Math.cos(a) * 1.5 + s * 9, Math.sin(a) * 1.5, 3) * (j < N - 1 ? 1 : 0); return b.pt(legPoint(c, s, a, ph.leg(s, a) + th + Math.max(-th * 0.5, sl))); }));
   const d = (i: number, j: number): VD => { const s = ss[j]; const st = o.stripe && j >= N - 1 ? o.stripe : col; const k = 0.8 + 0.2 * clamp((2 - s) * 4); return vd([st[0] * k, st[1] * k, st[2] * k], FAB.rib, 0.2, PLAIN, (i / n) * TAU * ph.leg(s, 0), -s * ph.shLen); };
   const v = rows.map((r, j) => Array.from({ length: n + 1 }, (_, i) => b.vt(r[i % n], d(i, j)))); for (let j = 0; j + 1 < v.length; j++) b.strip(v[j], v[j + 1]);
   const seg: EdgeV[] = Array.from({ length: n + 1 }, (_, i) => ({ p: rows[N][i % n], q: rows[N - 1][i % n], d: d(i, N) }));
-  profile(b, [seg], [[-0.012 * ph.H, 0.0005, 0.8], [-0.012 * ph.H, th * 0.7, 0.95], [0, th * 0.7, 1], [th * 0.4, -th * 0.4, 0.8], [-0.004, -th * 1.4, 0.4]], { up: true, start: true, stick: true });
+  profile(b, [seg], [[-0.012 * ph.H, 0.0005, 0.8], [-0.012 * ph.H, th * 0.7, 0.95], [0, th * 0.7, 1], [th * 0.4, -th * 0.4, 0.8], [-0.004, -th * 1.4, 0.4]], { up: true, start: true, stick: true }); c.w.oneLeg(-1e9);
 }
 
 // ------------------------------------------------------------------------------------------------ sneakers

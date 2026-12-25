@@ -122,7 +122,7 @@ vec4 gD, gLamp; vec3 gN; float gRough, gWet, gSnow;`)
       cam.projectionMatrix.copy(camera.projectionMatrix); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); U.mirrorMat.value.copy(seen.copy(bias).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse)); at.copy(camera.matrixWorld);
       hideOne(mesh); hide.forEach(hideOne); if (!o.mirror!.characters || QUALITY.value !== 'high') for (const c of scene.children) if (c !== mesh.parent) hideAll(c);
       // Shadows are left alone: three.js picks casters by the camera's layers, and this camera does not see the bystanders.
-      const rtWas = r.getRenderTarget(), su = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(rt); r.clear(); r.render(scene, cam); r.setRenderTarget(rtWas); r.shadowMap.autoUpdate = su;
+      const rtWas = r.getRenderTarget(), su = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(rt); r.render(scene, cam); r.setRenderTarget(rtWas); r.shadowMap.autoUpdate = su;
       for (const c of off) c.visible = true; off.length = 0;
     } });
   }

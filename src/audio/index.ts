@@ -21,7 +21,7 @@ export function createAudio(): Audio & { debug: AudioDebug } {
   let want: TrackId | 'none' = 'none', playing: TrackId | 'none' = 'none', level = 0, paused = false, vol = { master: 1, music: 1, sfx: 1 }, state: MatchState | null = null, asleep = false, timer: ReturnType<typeof setInterval> | undefined;
   const live = () => { const c = debug.ctx; return c && debug.engine && c.state === 'running' && !asleep ? debug.engine : null; };
 
-  if (canPlay) { void bank.load([...sfxKeys('ui'), ...trackKeys('menu', song('menu'), FIRST), ...sfxKeys('crowd'), ...sfxKeys('sig')]); }
+  if (canPlay) { void bank.load([...sfxKeys('ui'), ...trackKeys('menu', song('menu'), FIRST), ...sfxKeys('cue'), ...sfxKeys('crowd'), ...sfxKeys('sig')]); }
 
   function volumes(tc = 0.03) { const e = debug.engine, c = debug.ctx; if (!e || !c) return; const t = c.currentTime; glide(e.mx.out.gain, taper(vol.master), t, tc); glide(e.mx.musicVol.gain, taper(vol.music) * DRIVE.music, t, tc); glide(e.mx.sfxVol.gain, taper(vol.sfx) * DRIVE.sfx, t, tc); }
   function applyDuck() { const e = debug.engine, c = debug.ctx; if (!e || !c) return; const t = c.currentTime; glide(e.mx.pauseLp.frequency, paused ? 620 : 20000, t, 0.08); glide(e.mx.pauseGain.gain, paused ? 0.5 : 1, t, 0.1); glide(e.mx.world.gain, paused ? 0 : 1, t, 0.05); }
@@ -55,6 +55,7 @@ export function createAudio(): Audio & { debug: AudioDebug } {
     onEvent(e, s) { state = s; const g = live(); if (g) g.event(e, s, debug.ctx!.currentTime); },
     crowd(x) { x = Math.max(0, Math.min(1, x || 0)); if (x === 0 && level === 0) return; level = x; const e = live(); if (e) e.crowdLevel(x, debug.ctx!.currentTime); if (x === 0) state = null; },
     ui(s) { const e = live(); if (e) e.mx.fire(UI[s]); },
+    cue(c, g = 1) { const e = live(); if (e) e.mx.fire(`cue_${c}`, { g }); },
     setVolumes(v) { vol = { ...v }; volumes(); },
     duck(on) { if (on === paused) return; paused = on; applyDuck(); },
   };

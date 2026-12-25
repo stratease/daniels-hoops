@@ -36,8 +36,8 @@ export const PLAY = {
     // chest opens, the arm wraps the ball round the hip
     [0.12, { hx: 0.05, hy: -0.05, hz: 0.06, hw: -14, sw: -26, sp: 2, sr: 9, hr: 4, np: -4, nw: 16, bxR: 0.75, byR: 0.2, bzR: 0.5, afR: -20, abR: 22, atR: 34, elR: 34, prR: 30, afL: 58, abL: 40, elL: 58, fyL: 0.05 }],
     [0.2, { fxL: 0.34, fzL: 0.28, fyL: 0, fpR: 30, afR: -30, abR: 12, atR: 78, elR: 62, prR: 0 }],
-    [0.26, { hx: 0.09, hy: -0.1, hz: 0.1, hw: -4, sw: -10, sp: 13, sr: 3, hp: 4, np: -8, nw: 8, afR: -30, abR: 8, atR: 88, elR: 66, prR: -10, wfR: 30, bxL: 0.7, byL: 0.4, bzL: -0.3, afL: 14, abL: 40, elL: 34, prL: 66 }],
-    [0.39, { hx: 0.07, hy: -0.08, hz: 0.04, hw: 14, sw: 20, sp: 10, sr: 9, hr: 5, nw: -6, afR: -10, abR: 24, atR: 34, elR: 46, prR: 20, wfR: 4, fpR: 40, fyR: 0 }],
+    [0.26, { hx: 0.09, hy: -0.07, hz: 0.1, hw: -4, sw: -2, sp: 1, sr: 3, hp: -2, np: -4, nw: 8, afR: -30, abR: 8, atR: 88, elR: 66, prR: -10, wfR: 30, bxL: 0.9, byL: 0.1, bzL: -0.3, afL: -4, abL: 34, elL: 30, prL: 50 }],
+    [0.39, { hx: 0.07, hy: -0.04, hz: 0.05, hw: 14, sw: 26, sp: -5, sr: 9, hr: 5, hp: -3, nw: -10, bxL: 0.9, byL: 0.15, afR: -10, abR: 24, atR: 34, elR: 46, prR: 20, wfR: 4, fpR: 40, fyR: 0 }],
     [0.52, { hx: 0.02, hy: 0, hz: 0, hw: 3, sw: 4, sp: 0, sr: 2, hr: 0, hp: 0, np: 0, nw: 0, fxL: 0.28, fzL: 0.14, fxR: 0.26, fpR: 12, bxL: 0.3, byL: 0.7, bzL: -0.15, afR: 34, abR: 36, atR: 12, elR: 72, prR: 44, wfR: -8, afL: 18, abL: 18, elL: 60, prL: 80 }] ] }),
 
   // the sim turns the body; this keeps it tight, low and leaning into the turn
@@ -66,11 +66,11 @@ export const PLAY = {
   // ball circles the waist, then the head; hips and head hula out of its way
   aroundWorld: compile({ dur: 0.95, add: true, feet: 'plant', h: 0.045, keys: [
     [0, { hx: 0, hz: 0, hy: 0, hr: 0, hp: 0, sp: 0, sr: 0, sw: 0, np: 0, nr: 0, nw: 0, fx: [0.32, 0.32], fz: [0.06, -0.04], fy: 0, ks: 14, sm: 0.4, afL: 30, abL: 30, elL: 60, prL: 40, afR: 18, abR: 20, elR: 60, prR: 70, cu: 0, bxL: 0.3, byL: 0, bzL: 0.8, bxR: 0.5, byR: 0.3, bzR: 0 }],
-    [0.1, { hz: -0.06, hx: 0.02, hy: -0.03, sp: 10, sw: 6, bxL: 0.4, byL: 0, bzL: 0.75, bzR: 0.5 }],
-    [0.19, { hx: -0.08, hz: 0, sr: -5, hr: 7, sp: 4, sw: 16, bxL: 0.95, byL: 0, bzL: 0, afR: 6, abR: 55, elR: 34, prR: 30 }],
-    [0.295, { hx: 0, hz: 0.085, hy: -0.045, sp: -4, hp: 6, sw: 2, sr: 0, hr: 0, bxR: 0.1, byR: 0, bzR: -0.9, afR: -34, abR: 24, elR: 50, prR: 60, afL: -18, abL: 50, elL: 30 }],
-    [0.4, { hx: 0.08, hz: 0.01, sr: 5, hr: -7, sw: -16, bxR: 0.95, byR: 0, bzR: 0, afL: 28, abL: 52, elL: 46 }],
-    [0.5, { hx: 0, hz: -0.05, hy: -0.02, hp: 0, sp: 6, sw: 0, sr: 0, hr: 0, bxL: 0.5, byL: -0.6, bzL: 0.4, np: -6, bxR: 0.8, byR: 0.2 }],
+    [0.1, { hz: -0.05, hx: 0.02, hy: 0.0, sp: 2, sw: 8, bxL: 0.4, byL: 0, bzL: 0.75, bzR: 0.5 }],
+    [0.19, { hx: -0.08, hz: 0.02, hy: 0.04, hp: -5, sr: -5, hr: 7, sp: -12, sw: 20, bxL: 0.95, byL: 0, bzL: 0, afR: 6, abR: 55, elR: 34, prR: 30 }],
+    [0.295, { hx: 0, hz: 0.1, hy: 0.05, sp: -19, hp: -5, sw: 0, np: 6, sr: 0, hr: 0, bxR: 0.2, byR: -0.8, bzR: -0.5, afR: -34, abR: 24, elR: 50, prR: 60, afL: -18, abL: 50, elL: 30 }],
+    [0.4, { hx: 0.08, hz: 0.03, hy: 0.03, hp: -3, sr: 5, hr: -7, sp: -10, sw: -20, bxR: 0.8, byR: -0.5, bzR: 0, afL: 28, abL: 52, elL: 46 }],
+    [0.5, { hx: 0, hz: -0.05, hy: -0.02, hp: 0, sp: 4, sw: 0, sr: 0, hr: 0, bxL: 0.5, byL: -0.6, bzL: 0.4, np: -6, bxR: 0.8, byR: 0.2 }],
     [0.59, { hy: 0.02, hx: -0.045, sr: -12, sp: 2, nr: -14, np: 2, afL: 138, abL: 34, elL: 34, prL: 20, wfL: -10, afR: 92, abR: 50, elR: 66, prR: 20, cu: 10, sm: 0.8 }],
     [0.69, { hy: -0.03, hx: 0, hz: -0.04, sr: 0, sp: 15, nr: 0, np: 20, afL: 122, abL: 62, elL: 50, afR: 122, abR: 60, elR: 60, cu: 14 }],
     [0.8, { hy: 0, hx: 0.05, hz: 0, sr: 12, sp: 2, nr: 14, np: 0, afL: 74, abL: 66, elL: 46, bxR: 0.6, byR: 0.3, bzR: 0.5, cu: 5 }],

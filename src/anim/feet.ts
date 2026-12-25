@@ -2,7 +2,7 @@
 //  gait  : phase advances with distance travelled; swing feet fly to where the body will need them
 //  plant : feet stay down and take quick corrective steps when the pose or the turn asks for another footprint
 //  air   : poses come from the clip's leg angles, ground poses fade back in for the landing
-import { clamp, damp, frac, lerp, smooth, wrapPi } from './math';
+import { clamp, damp, frac, len2, lerp, smooth, wrapPi } from './math';
 
 export interface FootStyle { cadence: number; lift: number; strike: number; width: number; toeOut: number; stride: number }
 const DOWN = 0, SWING = 1, STEP = 2, FREE = 3;
@@ -49,7 +49,7 @@ export class Feet {
    * shuffle 0..1: short, wide defensive steps. ttg: seconds until touch-down while falling (large otherwise).
    */
   update(dt: number, px: number, py: number, pz: number, yaw: number, vx: number, vz: number, dist: number, airborne: boolean, ttg: number, face: number, allowGait: boolean, shuffle: number, width: number): void {
-    const L = this.leg, S = this.style, v = Math.hypot(vx, vz), root = Math.sqrt(9.81 * L), fr = v / root;
+    const L = this.leg, S = this.style, v = len2(vx, vz), root = Math.sqrt(9.81 * L), fr = v / root;
     this.froude = fr; const cy = Math.cos(yaw), sy = Math.sin(yaw), fy = yaw + face, cf = Math.cos(fy), sf = Math.sin(fy);
     const k = damp(0.06, dt);
     this.run += (smooth(0.5, 1.15, fr) - this.run) * k; this.sprint += (smooth(1.5, 2.4, fr) - this.sprint) * k;
@@ -149,6 +149,7 @@ export class Feet {
         if (this.state[i] === STEP) {
           const lead = this.hop > 0 ? 0.085 : 0.06; this.step(i, dt, px, pz, gx - px + vx * lead, gz - pz + vz * lead, gyaw, 0.075 * L); continue;
         }
+        // (hypot here: two feet equally far off are a tie, and rounding decides which one steps)
         const ex = this.wx[i] - gx, ez = this.wz[i] - gz, ey = Math.abs(wrapPi(gyaw - this.wyaw[i])), e = Math.hypot(ex, ez) / L + Math.max(0, ey - 0.25) * 0.35;
         const lim = this.rest > 0.45 ? 0.07 : 0.13; if (e > lim && e > we) { we = e; worst = i; }
         this.wpitch[i] += (this.tpitch[i] - this.wpitch[i]) * damp(0.03, dt); this.reach[i] = 1;

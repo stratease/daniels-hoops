@@ -8,18 +8,18 @@ import { buildPants, buildSkirt, type Pants, type PantSpec, type SkirtSpec } fro
 import type { Sheet, VD } from './mesh';
 import { surf } from './physique';
 import { SWAP } from './skeleton';
-import { armPoint, buildSkinUpper, buildTop, hemRim, looseRing, mirrorArm, neckBand, sleeveRim, TANK_HOLE, TEE_HOLE, type Top, type TopSpec } from './torso';
+import { armPoint, buildSkinUpper, buildTop, hemBand, hemRim, looseRing, mirrorArm, neckBand, sleeveRim, TANK_HOLE, TEE_HOLE, type Top, type TopSpec } from './torso';
 import { add, clamp, cross, gauss, lerp, noise, norm, rgb, sstep, TAU, type RGB, type V3 } from './util';
 
 export type C2 = CanvasRenderingContext2D;
 /** Paints one atlas panel in metres. x centred; tops: y 0 = shoulder height, down positive; w,h panel size, y0 top edge. */
 export type Paint = (c: C2, p: { w: number; h: number; y0: number; y1: number; H: number }) => void;
-export interface Kit extends Ctx { id: CharId; outfit: OutfitId; paints: [RectId, Paint][]; feel: ClothFeel; jiggle: number; tattoo: Paint | null; bust: number; /** Bare leg from, to, shade: made with the shoes, which know where the sock starts. */ legSkin: [number, number, number] | null; /** Trousers reach the shoe, so its tongue stays low. */ longLeg?: boolean }
+export interface Kit extends Ctx { id: CharId; outfit: OutfitId; paints: [RectId, Paint][]; feel: ClothFeel; jiggle: number; tattoo: Paint | null; bust: number; /** Bare leg from, to, shade: made with the shoes, which know where the sock starts. */ legSkin: [number, number, number] | null; /** Trousers reach the shoe, so its tongue stays low. */ longLeg?: boolean; /** Left arm under a compression sleeve, from and to: no skin is made there. */ armCover?: [number, number] }
 
 export function setHem(k: Kit, o: { pivotV: number; hemV?: number; len?: number; ease: number; clear?: number; /** Long enough to cover the thighs, like the robe: behaves like a skirt. */ skirt?: boolean }) {
   const { ph } = k, r = looseRing(k, { ease: o.ease, hemEase: o.ease, hang: 0.99, hemV: o.hemV ?? -0.2 })(o.pivotV, []); const y = ph.hipY + o.pivotV * ph.T; const len = o.len ? o.len * ph.H : y - (ph.hipY + (o.hemV ?? -0.2) * ph.T);
   if (o.hemV !== undefined) k.cover = o.hemV; k.feel = o.len || o.skirt ? SKIRT_FEEL : TOP_FEEL;
-  k.hem = { y, rx: r[3], rz: (r[4] + r[5]) / 2, z: r[6] + (r[4] - r[5]) / 2, len, clear: ph.leg(0.2, 0) + (o.clear ?? 0.02) * ph.H };
+  k.hem = { y, rx: r[3], rz: (r[4] + r[5]) / 2, z: r[6] + (r[4] - r[5]) / 2, len, clear: ph.leg(0.2, 0) + (o.clear ?? 0.008) * ph.H };
 }
 
 export interface TeeOpt extends Partial<Omit<TopSpec, 'hole' | 'sleeve'>> { sleeveEnd?: number | null; sleeveEase?: [number, number]; droop?: number; sleeveFold?: number; band?: RGB | null; bandW?: number; bandTh?: number; bandAt?: [number, number]; tank?: boolean; hole?: Partial<TopSpec['hole']>; rim?: number; cuff?: 'rib' | 'roll' | null; cuffCol?: RGB; cuffAt?: [number, number]; cuffW?: number; ribHem?: RGB; noHemRim?: boolean; armBand?: RGB; armAt?: [number, number] }
@@ -32,10 +32,12 @@ export function top(k: Kit, o: TeeOpt): Top {
     else if (o.cuff === 'roll') { k.b.weigh = k.w.upper; const w = 0.02 * H; const pr: Prof[] = [[-w, 0.0003, 0.7], [-w * 0.98, th * 1.7, 0.95], [-w * 0.4, th * 2.3, 1], [th * 0.5, th * 1.3, 1], [th * 0.6, -th * 0.4, 0.8], [0, -th * 1.2, 0.45], [-0.03 * H, -th * 1.2, 0.2]]; profile(k.b, [t.sleeveEdge], pr, { up: true, start: true, d: o.cuffCol ? m : undefined, closeShade: 0.12, close: i => { const n = t.sleeveEdge!.length - 1, phi = ((n / 2 + i) / n) * TAU, s = e - 0.3; return armPoint(k, s, phi, ph.arm(s, phi) - 0.002); } }); }
     else sleeveRim(k, t, e, th);
     mirrorArm(k, t); jitterRight(k, t);
-  } else { k.b.weigh = k.w.upper; for (const r of [false, true]) { const segs = t.p.hole(r); const c = o.armBand; const f = c ? (d: VD): VD => ({ ...d, c, layer: FAB.rib, u: (o.armAt ?? PLAIN)[0], v: (o.armAt ?? PLAIN)[1] }) : undefined; const w = 0.0085 * H;
+  } else { k.b.weigh = t.on; for (const r of [false, true]) { const segs = t.p.hole(r); const c = o.armBand; const f = c ? (d: VD): VD => ({ ...d, c, layer: FAB.rib, u: (o.armAt ?? PLAIN)[0], v: (o.armAt ?? PLAIN)[1] }) : undefined; const w = 0.0085 * H;
       const pr: Prof[] = c ? [[-w, -0.0005, 0.6], [-w, th, 0.95], [th * 0.4, th * 1.05, 1], [th * 0.7, -th * 0.5, 0.75], [-w * 0.8, -th, 0.4], [-0.02 * H, -th * 1.2, 0.25]] : [[th * 0.5, -th * 0.4, 0.92], [th * 0.1, -th * 1.05, 0.55], [-0.013 * H, -th * 1.15, 0.3]];
-      profile(k.b, r ? segs.map(s => s) : segs, pr, { up: !r, start: !!c, d: f }); } }
-  if (o.ribHem) { k.b.weigh = k.w.hang(k.hem, k.w.upper); profile(k.b, t.p.edge('hem'), bandProf(0.004 * H, 0.03 * H, th * 1.1), { up: false, start: true, d: d => ({ ...d, layer: FAB.rib, c: o.ribHem!, u: PLAIN[0], v: PLAIN[1] }) }); }
+      // the lining ends on the ribs a little way in, so nobody can look into the top through the armhole
+      const g = t.p.grid, h = hole, vm = (h.V0 + h.V1) / 2, at = new Map<number, [number, number]>(); for (let q = 0; q < g.pid.length; q++) if (g.pid[q] >= 0) at.set(g.pid[q], [g.th[q], g.V[q]]); const ring = [...new Set(segs.flat().map(x => x.p))], mid = r ? Math.PI * 1.5 : Math.PI / 2;
+      profile(k.b, segs, pr, { up: !r, start: !!c, d: f, closeShade: 0.2, close: i => { const [a, V] = at.get(ring[i])!, s = surf(ph.ring, vm + (V - vm) * 1.14, mid + (a - mid) * 1.14); return add(s.p, s.n, -0.002 * H); } }); } }
+  if (o.ribHem) { k.b.weigh = k.w.hang(k.hem, k.w.upper); hemBand(k, t, o.hemV ?? -0.2, bandProf(0.004 * H, 0.03 * H, th * 1.1), { start: true, d: d => ({ ...d, layer: FAB.rib, c: o.ribHem!, u: PLAIN[0], v: PLAIN[1] }) }); }
   else if (!o.noHemRim) hemRim(k, t, o.hemV ?? -0.2, th);
   if (o.band !== null) { const c = o.band; neckBand(k, t, (o.bandW ?? 0.0125) * H, (o.bandTh ?? 0.0036) * H, d => (c ? { ...d, layer: FAB.rib, c, u: (o.bandAt ?? PLAIN)[0], v: (o.bandAt ?? PLAIN)[1] } : { ...d, layer: FAB.rib })); }
   return t;
@@ -52,10 +54,14 @@ export function undershirt(k: Kit, col: RGB, sleeveEnd: number | null, hole?: Pa
 export function skinTone(id: CharId) { const dk = !['daddy', 'nathan', 'robert'].includes(id), mid = id === 'nathan'; return { palm: (dk ? [1.95, 1.75, 1.7] : mid ? [1.22, 1.06, 1.02] : [1.04, 0.93, 0.9]) as RGB, nail: (dk ? [1.75, 1.5, 1.5] : mid ? [1.3, 1.15, 1.15] : [1.08, 0.96, 0.95]) as RGB, knuckle: dk ? 0.3 : 0.12 }; }
 /** Visible skin. `neck` is the neckline curve of the lowest garment, `arm` where the sleeve ends (null = bare shoulders). */
 export function skin(k: Kit, o: { neck: ((th: number) => number) | null; arm: number | null; leg?: [number, number] | null; tightLeg?: boolean; hole?: { V0: number; V1: number; hw: number; taper: number } }) {
-  const { sk } = k; const r = buildSkinUpper(k, { bibV: o.neck, shoulders: o.arm === null, armFrom: o.arm === null ? 0 : Math.max(0.05, Math.min(0.3, o.arm - 0.06), o.arm - 0.3), shadeAt: o.arm ?? 0, tattoo: !!k.tattoo, open: o.hole });
-  buildHand(k, r.wrist, skinTone(k.id)); const keep = new Map<number, number>(); if (r.g && o.arm === null) r.g.holeL.forEach((p, i) => keep.set(p, r.g!.holeR[i])); mirrorSkinArm(k, r.mark, keep);
-  k.legSkin = o.leg ? [Math.max(0.12, o.leg[0] - (o.tightLeg ? 0.07 : 0.17)), o.leg[1], o.leg[0]] : null;
+  const { sk } = k; const r = buildSkinUpper(k, { bibV: o.neck, shoulders: o.arm === null, armFrom: o.arm === null ? 0 : Math.max(0.05, Math.min(0.3, o.arm - 0.06), o.arm - 0.3), shadeAt: o.arm ?? 0, tattoo: !!k.tattoo, open: o.arm === null ? o.hole : undefined });
+  buildHand(k, r.wrist, skinTone(k.id)); const keep = new Map<number, number>(); if (r.g && o.arm === null) r.g.holeL.forEach((p, i) => keep.set(p, r.g!.holeR[i])); const mid = sk.idx.length; mirrorSkinArm(k, r.mark, keep); if (k.armCover) coverArm(k, r.mark.i, mid);
+  k.legSkin = o.leg ? [Math.max(0.12, o.leg[0] - (o.tightLeg ? 0.07 : o.leg[0] > 1.3 ? 0.2 : 0.28)), o.leg[1], o.leg[0]] : null;
 }
+/** Drops the left arm's skin where the compression sleeve covers it: the bent elbow used to push through. */
+function coverArm(k: Kit, i0: number, i1: number) { const { sk, ph, bind } = k, [a, z] = k.armCover!, A = bind.M.armL.elements, F = bind.M.foreL.elements; const along = (M: number[], p: V3) => (p[0] - M[12]) * M[0] + (p[1] - M[13]) * M[1] + (p[2] - M[14]) * M[2];
+  const hid = (v: number) => { const p = sk.P(sk.vp[v]), u = along(A, p) / ph.uaLen, s = u < 0.95 ? u : 1 + along(F, p) / ph.faLen; return s > a && s < z; };
+  const keep: number[] = []; for (let i = 0; i < sk.idx.length; i += 3) { const [p, q, r] = [sk.idx[i], sk.idx[i + 1], sk.idx[i + 2]]; if (i < i0 || i >= i1 || !(hid(p) && hid(q) && hid(r))) keep.push(p, q, r); } sk.idx = keep; }
 function mirrorSkinArm(k: Kit, m: { p: number; v: number; i: number }, keep: Map<number, number>) { const { sk } = k, v0 = sk.nv; sk.mirror(m, SWAP, keep); if (k.tattoo) for (let i = v0; i < sk.nv; i++) if (sk.uv[i * 2] < 0.6) sk.uv[i * 2] += 0.5; }
 
 export function shorts(k: Kit, o: Partial<PantSpec> = {}): Pants { return buildPants(k, { waistV: 0.34, crotchV: -0.24, end: 0.95, ease: 0.007, legEase: 0.013, endEase: 0.021, fold: 1, layer: FAB.twill, wr: 0.7, cuff: 'hem', ...o }); }
@@ -75,7 +81,7 @@ export function wristbands(k: Kit, o: { at?: number; w?: number; both?: boolean;
 }
 /** Compression sleeve on the left arm. */
 export function armSleeve(k: Kit, from: number, to: number, col: RGB, at: [number, number] = PLAIN) {
-  const { b, ph } = k, n = k.q > 0.8 ? 16 : 10, N = k.q > 0.8 ? 12 : 8; b.weigh = k.w.upper; const th = 0.0018 * ph.H; const rows = Array.from({ length: N + 3 }, (_, j) => { const e = j === 0 || j === N + 2, t = clamp((j - 1) / N), s = lerp(from, to, t); const pts = Array.from({ length: n }, (_, i) => { const phi = (i / n) * TAU; return b.pt(armPoint(k, s, phi, ph.arm(s, phi) + (e ? -0.0015 : th))); }); const c = shadeEdge(col, j === 1 || j === N + 1 ? 1.35 : 1); return Array.from({ length: n + 1 }, (_, i) => b.vt(pts[i % n], vd(c, FAB.jersey, 0.15, at, (i / n) * 0.25, s * 0.28))); }); for (let j = 0; j + 1 < rows.length; j++) b.strip(rows[j], rows[j + 1]);
+  k.armCover = [from + 0.05, to - 0.06]; const { b, ph } = k, n = k.q > 0.8 ? 16 : 10, N = k.q > 0.8 ? 12 : 8; b.weigh = k.w.upper; const th = 0.0018 * ph.H; const rows = Array.from({ length: N + 3 }, (_, j) => { const e = j === 0 || j === N + 2, t = clamp((j - 1) / N), s = lerp(from, to, t); const pts = Array.from({ length: n }, (_, i) => { const phi = (i / n) * TAU; return b.pt(armPoint(k, s, phi, ph.arm(s, phi) + (e ? -0.0015 : th))); }); const c = shadeEdge(col, j === 1 || j === N + 1 ? 1.35 : 1); return Array.from({ length: n + 1 }, (_, i) => b.vt(pts[i % n], vd(c, FAB.jersey, 0.15, at, (i / n) * 0.25, s * 0.28))); }); for (let j = 0; j + 1 < rows.length; j++) b.strip(rows[j], rows[j + 1]);
 }
 const shadeEdge = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 
@@ -114,6 +120,8 @@ export function hoodDown(k: Kit, t: Top, d: (u: number, v: number) => VD, inner:
 export function ruffle(k: Kit, nodes: { p: V3; n: V3; e: V3; src: number[]; k: number[] }[], w: number, waves: number, d: (u: number, v: number) => VD, closed: boolean, amp = 0.35) {
   const { b } = k, n = nodes.length; const rows: number[][] = [[], [], [], []]; nodes.forEach((s, i) => { const u = i / (closed ? n : n - 1), wv = Math.sin(u * waves * TAU), w2 = Math.cos(u * waves * TAU * 1.03 + 1); const t = nodes[(i + 1) % n].p; void t; const P = [add(s.p, s.n, 0.0006), add(add(s.p, s.e, w * 0.5), s.n, w * (0.1 + amp * 0.55 * (1 + wv))), add(add(s.p, s.e, w), s.n, w * (0.12 + amp * 0.85 * (1 + wv)) + w * 0.05 * w2), add(add(s.p, s.e, w * 0.96), s.n, w * (0.12 + amp * 0.85 * (1 + wv)) + w * 0.05 * w2 - w * 0.09)]; P.forEach((p, m) => rows[m].push(b.ptOn(p, s.src, s.k))); });
   const m = closed ? n + 1 : n; const V = rows.map((r, q) => Array.from({ length: m }, (_, i) => { const u = i / (m - 1), x = d(u, q / 2); const sh = q === 0 ? 0.55 : q === 3 ? 0.6 : 0.82 + 0.2 * Math.sin(u * waves * TAU); return b.vt(r[i % n], { ...x, c: [x.c[0] * sh, x.c[1] * sh, x.c[2] * sh] }); })); const bk = rows[0].map(() => 0); void bk;
-  for (let q = 0; q < 3; q++) b.strip(V[q], V[q + 1]); const v0 = Array.from({ length: m }, (_, i) => b.vt(rows[0][i % n], dark(d(i / (m - 1), 0), 0.35))), v3 = Array.from({ length: m }, (_, i) => b.vt(rows[3][i % n], dark(d(i / (m - 1), 1), 0.5))); b.strip(v3, v0);
+  // a frill that falls (neckline) and one that points along a sleeve wind the other way round
+  let turn = 0; for (let i = 0; i + 1 < n; i++) { const s = nodes[i], q = nodes[i + 1].p, x = cross([q[0] - s.p[0], q[1] - s.p[1], q[2] - s.p[2]], s.e); turn += x[0] * s.n[0] + x[1] * s.n[1] + x[2] * s.n[2]; } const sew = (a: number[], c: number[]) => (turn < 0 ? b.strip(c, a) : b.strip(a, c));
+  for (let q = 0; q < 3; q++) sew(V[q], V[q + 1]); const v0 = Array.from({ length: m }, (_, i) => b.vt(rows[0][i % n], dark(d(i / (m - 1), 0), 0.35))), v3 = Array.from({ length: m }, (_, i) => b.vt(rows[3][i % n], dark(d(i / (m - 1), 1), 0.5))); sew(v3, v0);
 }
 export { FAB, PLAIN, TEAM, RECT, cord, dome, patch, vd, dark, rgb, gauss, cross, profile, THREE };

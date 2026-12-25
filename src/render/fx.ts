@@ -6,6 +6,7 @@ import type { Fx, Quality } from '../core/api';
 import { ROSTER } from '../data/roster';
 import { Particles, Ribbons, type C3, type Sty } from './particles';
 import { Props } from './fxprops';
+import { createPoseFx } from './posefx';
 import { FLASH, PUNCH, TEAM } from './shared';
 import { SP } from './sprites';
 
@@ -46,7 +47,7 @@ interface Sig { fx: string; idx: number; t: number; boom: boolean; mode: 'dunk' 
 const TRAIL = 34;
 
 export function createFx(quality: Quality): Fx {
-  const Q = quality === 'high' ? 1 : quality === 'medium' ? 0.6 : 0.34, P = new Particles(quality === 'high' ? 3600 : quality === 'medium' ? 2000 : 900), rib = new Ribbons(TRAIL + 10 * 16), props = new Props(), object = new THREE.Group(); object.name = 'fx'; object.add(P.mesh, rib.mesh, props.object);
+  const Q = quality === 'high' ? 1 : quality === 'medium' ? 0.6 : 0.34, P = new Particles(quality === 'high' ? 3600 : quality === 'medium' ? 2000 : 900), rib = new Ribbons(TRAIL + 10 * 16), props = new Props(), object = new THREE.Group(); object.name = 'fx'; const poses = createPoseFx(P, Q); object.add(poses.object, P.mesh, rib.mesh, props.object);
   const light = quality === 'low' ? null : new THREE.PointLight('#ffffff', 0, 13, 1.6); if (light) { light.position.set(0, 3, 0); object.add(light); } let glowK = 0, glowD = 4;
   const glow = (x: number, y: number, z: number, c: C3, k: number, decay = 4) => { if (!light || k < glowK * 0.6) return; light.position.set(x, y, z); const m = Math.max(c[0], c[1], c[2], 0.001); light.color.setRGB(c[0] / m, c[1] / m, c[2] / m); glowK = k; glowD = decay; };
   // contact shadows: grounding on every quality, the only shadow softness on low
@@ -127,7 +128,7 @@ export function createFx(quality: Quality): Fx {
     }
   };
   const update = (dt: number, s: MatchState | null) => {
-    P.update(dt); props.update(dt); for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= dt) <= 0) { const f = later[i].f; later.splice(i, 1); f(); }
+    P.update(dt); props.update(dt); poses.update(dt); for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= dt) <= 0) { const f = later[i].f; later.splice(i, 1); f(); }
     if (light) { glowK *= Math.exp(-dt * glowD); if (glowK < 0.05) glowK = 0; light.intensity = glowK; }
     rib.begin(); for (const b of bolts) if (b.life > 0) { b.life -= dt; b.re -= dt; if (b.re <= 0) { crackle(b); b.re = 0.045; } const k = Math.max(0, b.life / b.max), f = k * (0.7 + 0.3 * Math.random()); rib.strip(b.p, 16, t => b.w * (1 - t * 0.35) * (0.5 + 0.5 * k), b.c[0] * f, b.c[1] * f, b.c[2] * f, () => 1, 1); rib.strip(b.p, 16, t => b.w * 5, b.c[0] * f * 0.09, b.c[1] * f * 0.09, b.c[2] * f * 0.13, () => 1, 0); }
     if (!s) { rib.end(); blobs.visible = false; return; } last = s;
@@ -153,5 +154,5 @@ export function createFx(quality: Quality): Fx {
     void hyped; void last; rib.end();
   };
   const FIRE: C3 = [5.5, 1.7, 0.25];
-  return { object, onEvent, update, clear() { P.clear(); props.clear(); later.length = 0; sig = null; tn = 0; glowK = 0; fireFeet.fill(0); trickT.fill(0); for (const b of bolts) b.life = 0; rib.begin(); rib.end(); } };
+  return { object, onEvent, update, pose: poses.pose, clear() { P.clear(); props.clear(); poses.clear(); later.length = 0; sig = null; tn = 0; glowK = 0; fireFeet.fill(0); trickT.fill(0); for (const b of bolts) b.life = 0; rib.begin(); rib.end(); } };
 }

@@ -39,6 +39,6 @@ export const STYLES: Record<CharId, Style> = {
 
 /** Skull half width, then how far headwear or hair stands off it in front and behind. Shares of headH, from src/characters/head (people.ts, wear.ts). */
 export const HEADS: Record<CharId, readonly [number, number, number]> = {
-  daddy: [0.345, 0, 0], mommy: [0.335, 0.03, 0.05], grandma: [0.333, 0.03, 0.05], jeremiah: [0.336, 0.04, 0.05], wealth: [0.328, 0.09, 0.12],
+  daddy: [0.345, 0, 0], mommy: [0.335, 0.04, 0.055], grandma: [0.333, 0.03, 0.05], jeremiah: [0.336, 0.04, 0.05], wealth: [0.328, 0.09, 0.12],
   frednard: [0.338, 0.01, 0.01], favour: [0.338, 0.02, 0.15], bright: [0.356, 0.01, 0.02], nathan: [0.388, 0.06, 0.08], robert: [0.402, 0, 0],
 };

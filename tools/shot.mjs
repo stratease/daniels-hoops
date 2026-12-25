@@ -8,8 +8,8 @@ for (let i = 0; i < rest.length; i += 2) { const k = rest[i], v = rest[i + 1];
   else if (k === '--eval') cur.evals.push(v); else if (k === '--out') { steps.push({ ...cur, out: v }); cur = { evals: [] }; } }
 const { page, errors, close } = await open({ width: size[0], height: size[1] });
 try {
-  await page.goto(BASE + url, { timeout: 30000 });
-  await page.waitForFunction(wait, null, { timeout: 45000 });
+  await page.goto(BASE + url, { waitUntil: 'commit', timeout: 60000 });
+  await page.waitForFunction(wait, null, { timeout: 90000 });
   const first = steps.length ? steps : [{ evals: cur.evals, out }];
   if (steps.length && out && !out.startsWith('--')) { await page.waitForTimeout(ms); await page.screenshot({ path: out }); }
   for (const s of first) { for (const e of s.evals) { const r = await page.evaluate(e); if (r !== undefined) console.log(typeof r === 'string' ? r : JSON.stringify(r)); }

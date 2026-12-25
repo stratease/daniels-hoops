@@ -6,6 +6,7 @@ import { ROSTER, type CharId, type OutfitId } from '../data/roster';
 import type { GameInput, MenuPress } from '../input';
 import type { Act, App, Flow, Hint, ResultArg, Screen, ScreenFn, ScreenName } from './app';
 import { badge, logo } from './bits';
+import { Bubbles } from './bubble';
 import { anim, h, setText } from './dom';
 import { matchCash } from './economy';
 import { glyph, refreshGlyphs, type GlyphId } from './glyphs';
@@ -28,13 +29,13 @@ class Shell implements UI, App {
   settings = cleanSettings(readRaw('settings')); profile = cleanProfile(readRaw('profile')); last = cleanLast(readRaw('last'));
   flow: Flow = { mode: 'versus', size: 1, players: 2, stage: 0, difficulty: 'baller', model: null, court: 'xmas' }; setup: MatchSetup | null = null;
   current: ScreenName | null = null; private screen: Screen | null = null; private layer = h('div.layer'); private bar = h('div.hints'); private bars = [h('div.hb.p0'), h('div.hb.p1')]; private tray = h('div.toasts'); private slash = h('div.wipe', null, h('i'), h('i'));
-  private loader = h('div.loader'); private loadBar = h('i'); private loadText = h('span'); readonly hud: Hud;
+  private loader = h('div.loader'); private loadBar = h('i'); private loadText = h('span'); readonly hud: Hud; private bubs = new Bubbles();
   private inMatch = false; private paused = false; private starting = false; private booted = false; private splash: ReturnType<typeof splash> | null = null; private skip: (() => void) | null = null; private faces = new Map<string, Promise<string>>();
 
   constructor(root: HTMLElement, readonly host: GameHost, input: Input, readonly audio: Audio) {
     this.input = withExtras(input); this.root = h('div.ui'); root.append(this.root); makeTextures(); this.hud = new Hud(this);
     this.bar.append(...this.bars); this.loader.append(logo('small'), h('div.ldw', null, this.loadText, h('div', null, this.loadBar)));
-    this.root.append(this.hud.el, this.layer, this.bar, this.tray, this.slash, this.loader);
+    this.root.append(this.hud.el, this.layer, this.bubs.el, this.bar, this.tray, this.slash, this.loader);
     const b = this.settings.bindings; if (b) { input.setBindings(0, b[0]); input.setBindings(1, b[1]); }
     input.onMenu(e => this.press(e as MenuPress)); this.input.onDevice(() => refreshGlyphs(this.root, this.input));
     addEventListener('resize', () => { this.hud.measure(); this.screen?.resize?.(); });
@@ -59,6 +60,8 @@ class Shell implements UI, App {
   }
   matchTick(state: MatchState, project: (v: Vec3) => { x: number; y: number; behind: boolean }) { this.hud.tick(state, project); }
   onEvent(e: GameEvent, state: MatchState) { this.hud.event(e, state); }
+  bubble(slot: number, text: string | null, color?: string, side?: -1 | 1, small?: boolean) { this.bubs.say(slot, text, color, side, small); }
+  bubbleAt(slot: number, x: number, y: number, r: number) { this.bubs.at(slot, x, y, r); }
   gameOver(state: MatchState, setup: MatchSetup) {
     if (!this.inMatch) return; this.inMatch = false; this.paused = false; this.setup = setup; this.hud.stop();
     const tourBefore = this.profile.tour, { lines, total } = matchCash(state, setup, tourBefore), won = setup.mode === 'versus' || state.winner === 0;
@@ -84,7 +87,7 @@ class Shell implements UI, App {
 
   // ---------- match flow ----------
   async startMatch(setup: MatchSetup, quick = false) {
-    if (this.starting) return; this.starting = true; this.inMatch = false; this.paused = false; this.setup = setup; this.hud.stop(); this.input.setPlayers(setup.players); this.audio.ui('start'); this.wipe();
+    if (this.starting) return; this.starting = true; this.inMatch = false; this.paused = false; this.setup = setup; this.hud.stop(); this.bubs.hide(false); this.input.setPlayers(setup.players); this.audio.ui('start'); this.wipe();
     let skipped = false; const skip = new Promise<void>(r => { this.skip = () => { skipped = true; r(); }; });
     this.go('splash'); const sp = splash(this, { setup, skip: () => this.skip?.() }); this.splash = sp; this.mount(sp); const t0 = performance.now();
     try { await this.host.start(setup); }
@@ -94,9 +97,9 @@ class Shell implements UI, App {
     if (!this.profile.seenHowTo) { await new Promise<void>(done => this.go('card', { done })); this.profile = { ...this.profile, seenHowTo: true }; this.saveProfile(); }
     this.go(null); this.hud.measure(); this.hud.start(setup); this.hud.dim(false); this.starting = false; this.inMatch = true; this.input.swallow(); this.host.setPaused(false);
   }
-  private pauseNow(by?: HumanId) { this.paused = true; this.host.setPaused(true); this.hud.dim(true); this.sfx('back'); this.go('pause', { by }); }
-  resume() { if (!this.paused) return; this.paused = false; this.sfx('ok'); this.go(null); this.hud.dim(false); this.input.swallow(); this.host.setPaused(false); }
-  quitTo(name: ScreenName, arg?: any) { this.inMatch = false; this.paused = false; this.hud.stop(); this.input.setPlayers(2); this.input.swallow(); this.host.quit(); this.wipe(); this.go(name, arg); }
+  private pauseNow(by?: HumanId) { this.paused = true; this.host.setPaused(true); this.hud.dim(true); this.bubs.hide(true); this.sfx('back'); this.go('pause', { by }); }
+  resume() { if (!this.paused) return; this.paused = false; this.sfx('ok'); this.go(null); this.hud.dim(false); this.bubs.hide(false); this.input.swallow(); this.host.setPaused(false); }
+  quitTo(name: ScreenName, arg?: any) { this.inMatch = false; this.paused = false; this.hud.stop(); this.bubs.hide(false); this.input.setPlayers(2); this.input.swallow(); this.host.quit(); this.wipe(); this.go(name, arg); }
 
   // ---------- services ----------
   saveSettings() { writeRaw('settings', this.settings); this.host.apply(this.settings); }

@@ -1,6 +1,7 @@
 # dependencies and output (rebuild with: npm ci && npm run build)
 node_modules/
 dist/
+releases/
 coverage/
 *.tsbuildinfo
 *.log

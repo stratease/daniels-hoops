@@ -42,7 +42,7 @@ export function buildHead(id: CharId, outfit: OutfitId, rig: Rig, quality: Quali
   // ---- skin ----
   const q = low ? 0.55 : 1, style = styleFor(id, outfit, H), wear = wearFor(id, outfit, H, q), cover = wear.cover ?? style.cover;
   const hidden = cover ? (phi: number, v: number) => H.base(phi, v)[1] > lineAt(cover, phi) + 0.05 : undefined;
-  const m = buildHeadMesh(H, { spacing: low ? 1.75 : 1, scalp: 0.06, lash: 0.012, hidden }); lap();
+  const m = buildHeadMesh(H, { spacing: low ? 1.75 : 1, scalp: 0.06, lash: face.lash, hidden }); lap();
   const toChar = (p: Float32Array) => { for (let i = 0; i < p.length; i += 3) { p[i] *= S; p[i + 1] = p[i + 1] * S + chin; p[i + 2] = p[i + 2] * S + zo; } return p; };
   const p0 = m.positions(face.rest), n0 = m.normals(p0); toChar(p0);
   const skin = new THREE.BufferGeometry(), N = m.count, attr = (g: THREE.BufferGeometry, k: string, a: Float32Array | Uint16Array, n: number) => g.setAttribute(k, new THREE.BufferAttribute(a, n));
@@ -73,7 +73,8 @@ export function buildHead(id: CharId, outfit: OutfitId, rig: Rig, quality: Quali
   };
   const applyFace = (f: FaceControls) => {
     const bl = clamp(f.blink), h = 0.55; sm.set(kHalf, bl < h ? bl / h : 1 - (bl - h) / (1 - h)); sm.set(kShut, bl < h ? 0 : (bl - h) / (1 - h));
-    const s = clamp(f.smile, -1, 1), o = clamp(f.mouth), w = clamp(f.brow, -1, 1); for (const M of [sm, wm]) { M.set(kGrin, s <= 0 ? 0 : s < 0.5 ? s * 2 : 2 - s * 2); M.set(kSmile, Math.max(0, s * 2 - 1)); M.set(kFrown, Math.max(0, -s)); M.set(kOpen, o); }
+    let s = clamp(f.smile, -1, 1); if (face.lipSnap && s > 0.5) { const u = clamp((s - 0.62) / 0.16); s = 0.5 + 0.5 * (0.12 * (s - 0.5) * 2 + 0.88 * u * u * (3 - 2 * u)); }   // lips part quickly: a half open smile looks tense
+    const o = clamp(f.mouth), w = clamp(f.brow, -1, 1); for (const M of [sm, wm]) { M.set(kGrin, s <= 0 ? 0 : s < 0.5 ? s * 2 : 2 - s * 2); M.set(kSmile, Math.max(0, s * 2 - 1)); M.set(kFrown, Math.max(0, -s)); M.set(kOpen, o); }
     sm.set(kUp, Math.max(0, w)); sm.set(kDown, Math.max(0, -w)); sm.apply(); wm.apply(); gaze(clamp(f.eyeX, -1, 1), clamp(f.eyeY, -1, 1));
   };
   applyFace({ blink: 0, smile: 0, mouth: 0, brow: 0, eyeX: 0, eyeY: 0 }); lap();

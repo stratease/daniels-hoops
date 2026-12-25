@@ -1,5 +1,5 @@
 // Shorts, joggers, leggings and skirts. Pants: hip rings split into two leg tubes through a shared crotch strip.
-import { bandProf, FAB, patch, PLAIN, profile, RECT, rimProf, type Ctx, type EdgeV } from './cloth';
+import { bandProf, dark, FAB, patch, PLAIN, profile, RECT, type Ctx, type EdgeV } from './cloth';
 import { Sheet, type VD } from './mesh';
 import { legPoint } from './limbs';
 import { applyBumps, surf } from './physique';
@@ -14,7 +14,7 @@ export interface PantSpec {
 export interface Pants { hip: Sheet; leg: Sheet; ss: number[]; nLeg: number; rad: (s: number, phi: number) => number; phiAt: (i: number) => number; sTop: number }
 
 export function buildPants(c: Ctx, s0: PantSpec): Pants {
-  const s = { ...s0, waistV: Math.min(s0.waistV, Math.max((s0.cover ?? c.cover) + 0.36, 0.14)) };
+  const s = { ...s0, waistV: Math.min(s0.waistV, Math.max((s0.cover ?? c.cover) + 0.28, 0.07)) }; // higher up the shirt and its lining hide it, and a bent hip would only fold it out through them
   const { b, ph, q } = c, H = ph.H, seed = c.seed * 1.7 + (s.seed ?? 0); const st0 = s.skinTight, nu = q > 0.8 ? (st0 ? 28 : 36) : q > 0.55 ? 28 : 20, h = nu / 2, nc = q > 0.8 ? 5 : 4, n = h + nc, A = 0.78;
   const loose = looseRing(c, { ease: s.ease, hemEase: s.ease * 1.3, hang: s.skinTight ? 0.97 : 0.992, hemV: s.crotchV }), tight = looseRing(c, { ease: -0.007, hemEase: -0.007, hang: 0.9, hemV: s.crotchV }); b.weigh = c.w.lower; if (s.end < 1.2 && !s.skinTight) c.w.kneeGrip(0.12, 0.6); const m0 = b.mark();
   // what a shirt covers is drawn in close to the body, so the two layers never fight
@@ -34,7 +34,7 @@ export function buildPants(c: Ctx, s0: PantSpec): Pants {
     return Math.max(ph.leg(x, phi) + 0.0025 * H, r + e + (vert + horiz) * amp + st * H * 0.008) * (s.cuff === 'elastic' ? lerp(1, 0.86, gauss(x - s.end, 0.035)) : 1); };
   const at = (x: number, phi: number): V3 => { const p = legPoint(c, x, phi, rad(x, phi)); const g = 0.004 * H; p[0] = p[0] < g * 4 ? g + (p[0] > 0 ? (p[0] / 4) * 0.75 : 0) + Math.max(0, 0) : p[0]; if (p[0] < g) p[0] = g; return p; };
   const N = q > 0.8 ? (st0 ? (s.end > 1.3 ? 11 : 8) : s.end > 1.3 ? 12 : 7) : q > 0.55 ? (s.end > 1.3 ? 11 : 7) : (s.end > 1.3 ? 8 : 5); const ss: number[] = []; for (let i = 0; i < N; i++) ss.push(lerp(s1, s.end, i / (N - 1)));
-  const legRows: number[][] = [ring0]; const P0 = ring0.map(p => b.P(p)), P1 = P0.map((_, i) => at(s1, phiAt(i))), J = q > 0.8 ? 2 : 1;
+  c.w.oneLeg(Math.min(F[1], B[1]) - sag); const legRows: number[][] = [ring0]; const P0 = ring0.map(p => b.P(p)), P1 = P0.map((_, i) => at(s1, phiAt(i))), J = q > 0.8 ? 2 : 1;
   for (let k = 1; k <= J; k++) { const t = k / (J + 1); legRows.push(P0.map((p, i) => { const L = len(sub(P1[i], p)) * 0.9; const w = hermite(p, [0, -L, 0], P1[i], [P1[i][0] > P0[i][0] ? L * 0.1 : 0, -L, 0], t); if (w[0] < 0.004 * H * t) w[0] = 0.004 * H * t; return b.pt(w); })); }
   ss.forEach((x, j) => legRows.push(j === 0 ? P1.map(p => b.pt(p)) : P0.map((_, i) => b.pt(at(x, phiAt(i))))));
 
@@ -47,17 +47,23 @@ export function buildPants(c: Ctx, s0: PantSpec): Pants {
   const order: number[] = []; for (let k = 0; k <= n; k++) order.push((seam + k) % n); // starts at the inner seam, runs through the front
   const legU = legRows.map(r => { const u: number[] = new Array(n + 1); const c0 = order.indexOf(hs); u[c0] = 0; for (let k = c0 + 1; k <= n; k++) u[k] = u[k - 1] + len(sub(b.P(r[order[k]]), b.P(r[order[k - 1]]))); for (let k = c0 - 1; k >= 0; k--) u[k] = u[k + 1] - len(sub(b.P(r[order[k]]), b.P(r[order[k + 1]]))); mu = Math.max(mu, -u[0], u[n]); return u; }); void legArc;
   mu *= 1.01; if (R) c.regions.leg = { w: mu * 2, h: tot, top: topY, info: { hem: tot, crotch: topY - F[1] } };
-  const mk = (x: number, y: number, k: number): VD => ({ u: R ? R[0] + R[2] * clamp(x / (2 * mu) + 0.5, 0.004, 0.996) : pl[0], v: R ? R[1] + R[3] * clamp(y / tot, 0.004, 0.996) : pl[1], s: x, t: -y, layer: s.layer, wr: s.wr, c: [col[0] * k, col[1] * k, col[2] * k] });
+  /** `cr`: how much the cloth bunches here, times the wrinkle strength. */
+  const mk = (x: number, y: number, k: number, cr = 1): VD => ({ u: R ? R[0] + R[2] * clamp(x / (2 * mu) + 0.5, 0.004, 0.996) : pl[0], v: R ? R[1] + R[3] * clamp(y / tot, 0.004, 0.996) : pl[1], s: x, t: -y, layer: s.layer, wr: s.wr * cr, c: [col[0] * k, col[1] * k, col[2] * k] });
+  const crease = legRows.map((_, j) => { const x = j > J ? ss[j - J - 1] : sTop; return 0.8 + 0.7 * gauss(x - sTop - 0.08, 0.16) + (s.end > 1.3 ? 0.95 * gauss(x - 1.02, 0.17) + 0.8 * gauss(x - s.end + 0.06, 0.14) : 0); });
   const hv = hipRows.map((r, j) => r.map((p, i) => b.vt(p, mk(arc(r, i), topY - b.P(p)[1] * 1, 0.9 + 0.1 * clamp(j / 2) - 0.2 * gauss(j - nh, 1.2) * gauss(Math.min(i, h - i), 1.6)))));
   const from = s.from ?? -1; if (from < 0) for (let j = 0; j < nh; j++) b.strip(hv[j + 1], hv[j]);
-  const dat: VD[][] = []; const lv = legRows.map((r, j) => { const d = order.map((i, k) => { const phi = phiAt(i), inner = clamp(-Math.sin(phi)); return mk(legU[j][k], lens[j], clamp((1 - 0.45 * inner * sstep(6, 0, j)) * (0.95 + 0.1 * noise(Math.cos(phi) * 2.1 + seed, Math.sin(phi) * 2.1, j * 0.5)))); }); dat.push(d); return d.map((x, k) => b.vt(r[order[k]], x)); });
+  const dat: VD[][] = []; const lv = legRows.map((r, j) => { const d = order.map((i, k) => { const phi = phiAt(i), inner = clamp(-Math.sin(phi)); return mk(legU[j][k], lens[j], clamp((1 - 0.45 * inner * sstep(6, 0, j)) * (0.95 + 0.1 * noise(Math.cos(phi) * 2.1 + seed, Math.sin(phi) * 2.1, j * 0.5))), crease[j]); }); dat.push(d); return d.map((x, k) => b.vt(r[order[k]], x)); });
   for (let j = 0; j + 1 < lv.length; j++) if (from < 0 || (j > J && ss[j - J] >= from)) b.strip(lv[j + 1], lv[j]);
   const e = legRows.length - 1, seg: EdgeV[] = order.map((i, k) => ({ p: legRows[e][i], q: legRows[e - 1][i], d: dat[e][k] })); const th = (s.hemTh ?? 0.0035) * H; const depth = Math.min(0.07 * H, (s.end - sTop) * ph.thLen * 0.4);
   if (s.cuff === 'elastic' || s.cuff === 'rib') { profile(b, [seg], bandProf(0.002 * H, 0.024 * H, th * 0.8), { up: false, start: true, d: s.cuffD ?? (d => ({ ...d, layer: FAB.rib })) }); }
   else if (s.skinTight) profile(b, [seg], [[0.0008 * H, -th * 0.4, 0.8], [-0.01 * H, -th * 0.9, 0.3]], { up: false });
-  else { const dn = depth * 1.5 / ph.thLen; profile(b, [seg], rimProf(th, depth), { up: false, closeShade: 0.1, close: i => { const phi = phiAt(seg[i].p === undefined ? 0 : order[i]); const x = s.end - dn; return legPoint(c, x, phi, ph.leg(x, phi) - 0.002); } }); }
-  c.w.kneeGrip(1, 1); const keep = new Map<number, number>(); for (const r of hipRows) { keep.set(r[0], r[0]); keep.set(r[h], r[h]); }
-  b.mirror(m0, SWAP); weldMid(c, m0.p, s.fold > 0 && !s.skinTight ? amp : 0, seed);
+  else { // the lining is a copy of the shell with the shell's own weights, so it can never come out through it; at the top it shuts onto the bare leg
+    const [lip] = profile(b, [seg], [[th * 0.55, -th * 0.35, 0.92], [th * 0.25, -th * 1.1, 0.5]], { up: false, stick: true }), rows = [lip[lip.length - 1]], up = s.end > 1.3 ? 1 : 2; void depth;
+    for (let k = 1; k <= up; k++) { const r = legRows[e - k], x = ss[ss.length - 1 - k]; rows.push(order.map((i, m) => { const p = b.P(r[i]), a = legPoint(c, x, 0, 0), dx = p[0] - a[0], dz = p[2] - a[2], l = Math.hypot(dx, dz) || 1, f = Math.max(0.3, 1 - Math.min(th * 1.3, (l - ph.leg(x, phiAt(i))) * 0.6) / l); return b.vt(b.ptOn([a[0] + dx * f, p[1], a[2] + dz * f], [r[i]], [1]), dark(dat[e - k][m], k === up ? 0.16 : 0.24)); })); }
+    c.w.kneeGrip(1, 1); const x = ss[ss.length - 1 - up] - 0.03; rows.push(order.map((i, m) => { const phi = phiAt(i); return b.vt(b.pt(legPoint(c, x, phi, ph.leg(x, phi) - 0.002)), dark(dat[e - up][m], 0.08)); })); for (let k = 0; k + 1 < rows.length; k++) b.strip(rows[k + 1], rows[k]); }
+  c.w.kneeGrip(1, 1); c.w.oneLeg(-1e9); if (from < 0) for (const x of [0.15, 0.3, 0.45]) for (const f of [-0.6, 0, 0.6]) c.hem.clear = Math.max(c.hem.clear, rad(x, f) + 0.004 * H); // whatever hangs over these legs has to clear them
+  // the middle line belongs to both halves: one set of points there, or rounding of the weights opens a crack
+  const dp = b.np - m0.p, v1 = b.nv, mid = new Set([...hipRows.flatMap(r => [r[0], r[h]]), ...strip0]); b.mirror(m0, SWAP); for (let i = v1; i < b.nv; i++) if (mid.has(b.vp[i] - dp)) b.vp[i] -= dp; weldMid(c, m0.p, s.fold > 0 && !s.skinTight ? amp : 0, seed);
   return { hip: new Sheet(b, [...hipRows].reverse(), false), leg: new Sheet(b, [...legRows].reverse().map(r => r), true), ss, nLeg: n, rad, phiAt, sTop };
 }
 /** After mirroring, folds on the right side get their own character so the pair does not look stamped. */

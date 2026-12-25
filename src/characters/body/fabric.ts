@@ -45,10 +45,10 @@ const float FTILE[${LAYERS}] = float[${LAYERS}](${TILE.map(t => (1 / t).toFixed(
 #ifdef USE_MAP
   vec4 tx = texture2D( map, vMapUv ); float tm = clamp( ( 1.0 - tx.a ) * 2.0, 0.0, 1.0 ); diffuseColor.rgb *= mix( tx.rgb, tx.rgb * uTeam, tm );
 #endif
-  diffuseColor.rgb *= fabT.b * ( 1.0 + ( wrT.b - 0.35 ) * 0.12 * vFab.z );`)
+  diffuseColor.rgb *= fabT.b * ( 1.0 + ( wrT.b - 0.35 ) * 0.2 * vFab.z );`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fabT.a;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vLay == 7 ? 1.0 : 0.0;')
-      .replace('#include <normal_fragment_maps>', `{ vec2 dn = ( fabT.xy * 2.0 - 1.0 ) + ( wrT.xy * 2.0 - 1.0 ) * vFab.z * 0.34; vec3 q0 = dFdx( - vViewPosition ), q1 = dFdy( - vViewPosition ); vec2 s0 = dFdx( vFab.xy ), s1 = dFdy( vFab.xy );
+      .replace('#include <normal_fragment_maps>', `{ vec2 dn = ( fabT.xy * 2.0 - 1.0 ) + ( wrT.xy * 2.0 - 1.0 ) * vFab.z * 0.44; vec3 q0 = dFdx( - vViewPosition ), q1 = dFdy( - vViewPosition ); vec2 s0 = dFdx( vFab.xy ), s1 = dFdy( vFab.xy );
   vec3 q1p = cross( q1, normal ), q0p = cross( normal, q0 ); vec3 T = q1p * s0.x + q0p * s1.x, B = q1p * s0.y + q0p * s1.y; float dt = max( dot( T, T ), dot( B, B ) ); float sc = dt == 0.0 ? 0.0 : inversesqrt( dt );
   normal = normalize( normal + ( T * dn.x + B * dn.y ) * sc * faceDirection ); }`);
   };

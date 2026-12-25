@@ -4,7 +4,7 @@
 //  torso sp, sr, sw (same signs, spread over spine + chest) | head np, nr, nw added on top of the look-at
 //  arm (relative to the chest, 0 = hanging, palm to the thigh)
 //    af swing forward (90 = forward, 180 = overhead), ab away from the body, at twist inwards, el elbow bend, pr palm turns back/down,
-//    wf wrist towards the palm, wd wrist towards the thumb, fg finger curl, cu shrug, ep elbow lift when IK drives the arm, ik weight of the clip's hand anchor
+//    wf wrist towards the palm, wd wrist towards the thumb, fg finger curl, th extra thumb closing (pinch), cu shrug, ep elbow lift when IK drives the arm, ik weight of the clip's hand anchor
 //    ox/oy/oz anchor offset (head heights; ox = outwards)
 //    bx/by/bz side of the ball the palm sits on (bx = outside, by = top, bz = front), tp = 1 balances it on a fingertip
 //  leg in the air (relative to the pelvis): tf thigh forward, ts thigh out, tt toes out, kn knee bend, an toes down
@@ -13,7 +13,7 @@
 import { RAD } from './math';
 
 const CENTER = ['hx', 'hy', 'hz', 'hp', 'hr', 'hw', 'sp', 'sr', 'sw', 'np', 'nr', 'nw', 'lk', 'spin', 'sm', 'mo', 'br', 'bl', 'gx', 'gy'] as const;
-const PAIRED = ['af', 'ab', 'at', 'el', 'pr', 'wf', 'wd', 'fg', 'cu', 'ep', 'ik', 'ox', 'oy', 'oz', 'tf', 'ts', 'tt', 'kn', 'an', 'fx', 'fz', 'fy', 'fw', 'fp', 'ks', 'bx', 'by', 'bz', 'tp'] as const;
+const PAIRED = ['af', 'ab', 'at', 'el', 'pr', 'wf', 'wd', 'fg', 'th', 'cu', 'ep', 'ik', 'ox', 'oy', 'oz', 'tf', 'ts', 'tt', 'kn', 'an', 'fx', 'fz', 'fy', 'fw', 'fp', 'ks', 'bx', 'by', 'bz', 'tp'] as const;
 type Center = (typeof CENTER)[number]; type Pair = (typeof PAIRED)[number];
 export const CH = {} as Record<Center | `${Pair}L` | `${Pair}R`, number>;
 export const NAMES: string[] = [];

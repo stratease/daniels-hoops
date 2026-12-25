@@ -1,7 +1,7 @@
 // Tops and the skin under them: one ring grid from hem to neck with an armhole on each side, and arms that grow out of the holes.
 import { SWAP, xf } from './skeleton';
 import { bandProf, FAB, PLAIN, profile, RECT, rimProf, vd, type Ctx, type EdgeV, type Prof, type RectId } from './cloth';
-import { Builder, Sheet, type VD } from './mesh';
+import { Builder, Sheet, type VD, type Weigh } from './mesh';
 import { neckRadius } from '../materials';
 import { applyBumps, surf, type Ring, type RingFn } from './physique';
 import { clamp, gauss, hermite, keyed, len, lerp, mix, noise, norm, rgb, smax, sstep, sub, TAU, type RGB, type V3 } from './util';
@@ -57,7 +57,7 @@ export function emitPanels(b: Builder, g: Grid, ring: RingFn, o: { rects: [RectI
   const vert = (i: number, j: number, back: boolean): number => { i = ((i % nu) + nu) % nu; const k = j * nu + i, tab = back ? vb : vf; if (tab[k] >= 0) return tab[k]; if (g.pid[k] < 0) return -1;
     const seam = i === n4 || i === 3 * n4; const x = back && seam ? seamBack(i, j) : tu[k], y = tvv[k]; const R = o.rects ? RECT[o.rects[back ? 1 : 0]] : null;
     const ao = o.ao(g.th[k], g.V[k], back); const pl = o.plain ?? PLAIN;
-    const d: VD = { u: R ? R[0] + R[2] * clamp(x / (2 * mu) + 0.5, 0.004, 0.996) : pl[0], v: R ? R[1] + R[3] * clamp((y1 - y) / (y1 - y0), 0.004, 0.996) : pl[1], s: x, t: y, layer: o.layer, wr: o.wr, c: [o.col[0] * ao, o.col[1] * ao, o.col[2] * ao] };
+    const d: VD = { u: R ? R[0] + R[2] * clamp(x / (2 * mu) + 0.5, 0.004, 0.996) : pl[0], v: R ? R[1] + R[3] * clamp((y1 - y) / (y1 - y0), 0.004, 0.996) : pl[1], s: x, t: y, layer: o.layer, wr: o.wr * creaseTop(g.th[k], g.V[k]), c: [o.col[0] * ao, o.col[1] * ao, o.col[2] * ao] };
     const id = b.vt(g.pid[k], d); tab[k] = id; data.set(id, d); return id; };
   for (let j = 0; j + 1 < nr; j++) for (let i = 0; i < nu; i++) { const back = i >= n4 && i < 3 * n4; if (o.skip?.(i, j)) continue;
     if (o.mask) { let hid = true; for (const k of [j * nu + i, j * nu + (i + 1) % nu, (j + 1) * nu + i, (j + 1) * nu + (i + 1) % nu]) if (g.pid[k] >= 0 && !o.mask(g.th[k], g.V[k])) hid = false; if (hid) continue; }
@@ -72,6 +72,8 @@ export function emitPanels(b: Builder, g: Grid, ring: RingFn, o: { rects: [RectI
       const mk = ([d, j]: [number, number], back: boolean): EdgeV => { const i = right ? nu - iL - d : iL + d; const oj = j === j0 ? j0 - 1 : j === j1 ? j1 + 1 : j, od = d === -hc ? d - 1 : d === hc ? d + 1 : d; const qi = right ? nu - iL - od : iL + od; return E(i, j, qi, oj, back); };
       const n = seq.length, half = seq.findIndex(s => s[0] === 0 && s[1] === j0); const f = seq.slice(0, half + 1).map(s => mk(s, false)), r = [...seq.slice(half), seq[0]].map(s => mk(s, true)); void n; return [f, r]; } };
 }
+/** Where a top bunches: round the waist, in front of the armpit. Multiplies the wrinkle strength of the cloth. */
+const creaseTop = (th: number, V: number) => 0.8 + 0.75 * gauss(V - 0.26, 0.16) + 0.6 * gauss(V - 0.8, 0.12) * gauss(Math.abs(Math.sin(th)) - 0.95, 0.25);
 function hasQuad(g: Grid, i: number, j: number) { const { iL, hc, j0, j1, nu } = g; if (j < j0 || j >= j1 || !hc) return true; const inL = i >= iL - hc && i < iL + hc, r = nu - iL, inR = i >= r - hc && i < r + hc; return !(inL || inR); }
 
 // ------------------------------------------------------------------------------------------------ arms
@@ -112,8 +114,8 @@ export function buildSkinUpper(c: Ctx, o: { bibV: ((th: number) => number) | nul
   const W = 1; const col = (k: number): RGB => [k, k, k];
   if (o.bibV) {
     const bib = o.bibV; g = buildGrid(b, { nu, low: o.shoulders ? (q > 0.8 ? 5 : 4) : 1, top: q > 0.8 ? 5 : 4, hemV: () => (o.shoulders ? 0.42 : 0.7), topV: () => 1.355, hole: o.shoulders ? hole : { ...hole }, pos });
-    const p = emitPanels(b, g, ph.ring, { rects: null, layer: 0, wr: 0, col: col(W), ctx: c, ao: (th, V) => clamp(0.62 + (V - bib(th)) * 3.2, 0.5, 1) * (1 - 0.1 * gauss(V - 1.02, 0.03) * (Math.cos(th) > 0.5 ? 1 : 0)) * contact(pos(th, V)), mask: (th, V) => { if (V >= bib(th) - 0.09) return false; const h = o.open; if (!h) return true; // keep only what the armhole can show
-      const t = Math.min(th, TAU - th), c = (V - (h.V0 + h.V1) / 2) / ((h.V1 - h.V0) / 2), s = (t - Math.PI / 2) / (h.hw * (1 - h.taper * clamp(c, -1, 1))); return Math.hypot(c, s) > 1.42; } });
+    const p = emitPanels(b, g, ph.ring, { rects: null, layer: 0, wr: 0, col: col(W), ctx: c, ao: (th, V) => clamp(0.62 + (V - bib(th)) * 3.2, 0.5, 1) * (1 - 0.1 * gauss(V - 1.02, 0.03) * (Math.cos(th) > 0.5 ? 1 : 0)) * contact(pos(th, V)), mask: (th, V) => { if (V >= bib(th) - 0.09) return false; const h = o.open; if (!h) return true; // keep only what the armhole can show; below it one looks down along the ribs
+      const t = Math.min(th, TAU - th), c = (V - (h.V0 + h.V1) / 2) / ((h.V1 - h.V0) / 2), s = (t - Math.PI / 2) / (h.hw * (1 - h.taper * clamp(c, -1, 1))); return Math.hypot(c, s) > (c < 0 ? 2.1 : 1.42); } });
     void p;
   }
   const m = b.mark(); const f = o.armFrom; const base = q > 0.8 ? [0.3, 0.5, 0.7, 0.88, 0.97, 1.05, 1.2, 1.42, 1.66, 1.86, 2] : [0.3, 0.5, 0.7, 0.88, 1, 1.12, 1.3, 1.55, 1.8, 2];
@@ -137,7 +139,7 @@ export interface TopSpec {
   hole: Hole; sleeve?: SleeveSpec; fold: number; layer: number; wr: number; col?: RGB; rects?: boolean; sleeveRect?: boolean; blouse?: number; plain?: [number, number]; yoke?: number;
   seed?: number; under?: boolean; cinch?: { V: number; k: number };
 }
-export interface Top { hole: Hole; p: Panels; ring: RingFn; sleeveRows?: number[][]; sleeveEdge?: EdgeV[]; sleeveSheet?: Sheet; neckV: (th: number) => number; mark: ReturnType<Builder['mark']>; rad?: (s: number, phi: number) => number }
+export interface Top { hole: Hole; p: Panels; ring: RingFn; sleeveRows?: number[][]; sleeveEdge?: EdgeV[]; sleeveSheet?: Sheet; neckV: (th: number) => number; mark: ReturnType<Builder['mark']>; /** Weights of the body of the garment. */ on: Weigh; rad?: (s: number, phi: number) => number }
 
 /** Ring stack of a loose garment: body plus ease, then it hangs from whatever is widest above. */
 export function looseRing(c: Ctx, o: { ease: number; hemEase: number; hang: number; hemV: number; yoke?: number; blouse?: number; cinch?: { V: number; k: number } }): RingFn {
@@ -173,7 +175,7 @@ export function foldTop(c: Ctx, seed: number, amt: number, hemV: number) {
 export function buildTop(c: Ctx, s: TopSpec): Top {
   const { b, ph, q } = c, H = ph.H, ring = looseRing(c, s), seed = (s.seed ?? 0) + c.seed; const nu = q > 0.8 ? 40 : q > 0.55 ? 32 : 24; const nuu = Math.round(nu / 4) * 4;
   const neckV = neckCurve(s.neck), hemV = (th: number) => s.hemV - (s.hemDip ?? 0) * (Math.cos(th) < 0 ? 1 : 0.35) * Math.cos(th) ** 2; const fold = foldTop(c, seed, s.fold, s.hemV);
-  b.weigh = c.w.hang(c.hem, c.w.upper); const m0 = b.mark(); const disp = new Map<number, number>(); void disp;
+  const on = s.sleeve ? c.w.upper : c.w.vest; b.weigh = c.w.hang(c.hem, on); const m0 = b.mark(); const disp = new Map<number, number>(); void disp;
   const pos = (th: number, V: number): V3 => { const f = surf(ring, V, th); const p = applyBumps(ph, f.p, f.n, s.ease > 0.012 ? 0.72 : 0.95, s.ease > 0.012 ? 1.25 : 1.05); const d = Math.max(fold(th, V, f.n[2] < 0) * (V > 1 ? 0.35 : 1), -0.45 * Math.min(s.ease, s.hemEase) * H); return [p[0] + f.n[0] * d, p[1] + f.n[1] * d * 0.3, p[2] + f.n[2] * d]; };
   const g = buildGrid(b, { nu: nuu, low: Math.ceil((q > 0.8 ? 11 : q > 0.55 ? 9 : 6) * (s.under ? 0.45 : 1)), top: q > 0.8 ? 5 : q > 0.55 ? 4 : 3, hemV, topV: neckV, hole: s.hole, pos });
   if (!s.sleeve) { // shoulder straps lie on the skin where the armhole crosses the shoulder
@@ -181,7 +183,7 @@ export function buildTop(c: Ctx, s: TopSpec): Top {
       const f = surf(ph.ring, g.V[k], g.th[k]), a = b.P(g.pid[k]); b.setP(g.pid[k], mix(a, [f.p[0] + f.n[0] * off, f.p[1] + f.n[1] * off, f.p[2] + f.n[2] * off], w)); } }
   const amp = Math.max(1e-5, s.fold * H * 0.0085); const ao = (th: number, V: number, back: boolean) => { const d = fold(th, V, back) / amp; const pit = 1 - 0.3 * gauss(V - s.hole.V0 + 0.02, 0.07) * gauss(Math.abs(Math.sin(th)) - 1, 0.08); return clamp(0.93 + d * 0.16, 0.66, 1.06) * pit; };
   const p = emitPanels(b, g, ring, { rects: s.rects === false ? null : ['front', 'back'], layer: s.layer, wr: s.wr, col: s.col ?? [1, 1, 1], ctx: c, ao, plain: s.plain });
-  const top: Top = { hole: s.hole, p, ring, neckV, mark: m0 };
+  const top: Top = { hole: s.hole, p, ring, neckV, mark: m0, on };
   if (s.sleeve) {
     const sl = s.sleeve, join = sl.join ?? (q > 0.8 ? 3 : 2), s0 = Math.min(0.4, sl.end - 0.14); const ss: number[] = []; for (let i = 0; i < sl.rows; i++) ss.push(lerp(s0, sl.end, i / (sl.rows - 1)));
     const rad = (x: number, phi: number) => { const t = clamp((x - s0) / (sl.end - s0)), e = lerp(sl.ease0, sl.ease1, t) * H, dr = sl.droop * H * (0.5 - 0.5 * Math.cos(phi)) * sstep(-0.35, 0.5, t) * (1 - t * 0.4);
@@ -190,7 +192,7 @@ export function buildTop(c: Ctx, s: TopSpec): Top {
     let circ = 0, tot = 0; { let prev: V3 | null = null; for (const r of rows) { const P = r.map(x => b.P(x)); let l = 0, cc: V3 = [0, 0, 0]; P.forEach((x, i) => { l += len(sub(x, P[(i + 1) % P.length])); cc = [cc[0] + x[0] / P.length, cc[1] + x[1] / P.length, cc[2] + x[2] / P.length]; }); circ = Math.max(circ, l); if (prev) tot += len(sub(cc, prev)); prev = cc; } }
     circ *= 1.02; if (rectS) c.regions.sleeve = { w: circ, h: tot, top: 0, info: {} }; const col = s.col ?? [1, 1, 1], pl = s.plain ?? PLAIN;
     const t = emitTube(b, rows, (j, i, su, sv) => { const phi = (i / rows[0].length) * TAU, pit = 1 - 0.35 * gauss(j, 2) * clamp(-Math.cos(phi)); const k = pit * clamp(0.95 + noise(Math.cos(phi) * 1.9 + seed, Math.sin(phi) * 1.9, j * 0.9) * 0.1);
-      return { u: rectS ? rectS[0] + rectS[2] * clamp(su / circ + 0.5, 0.006, 0.994) : pl[0], v: rectS ? rectS[1] + rectS[3] * clamp(sv / tot, 0.004, 0.996) : pl[1], s: su, t: -sv, layer: s.layer, wr: s.wr, c: [col[0] * k, col[1] * k, col[2] * k] }; });
+      return { u: rectS ? rectS[0] + rectS[2] * clamp(su / circ + 0.5, 0.006, 0.994) : pl[0], v: rectS ? rectS[1] + rectS[3] * clamp(sv / tot, 0.004, 0.996) : pl[1], s: su, t: -sv, layer: s.layer, wr: s.wr * (0.8 + 0.9 * gauss(sv / ph.uaLen - 0.95, 0.2) + 0.5 * gauss((sv - tot) / ph.uaLen, 0.16)), c: [col[0] * k, col[1] * k, col[2] * k] }; });
     const last = rows.length - 1, n = rows[0].length, h = n / 2; top.sleeveRows = rows; top.rad = rad; top.sleeveSheet = new Sheet(b, rows, true);
     top.sleeveEdge = t.dat[last].map((d, k) => ({ p: rows[last][(h + k) % n], q: rows[last - 1][(h + k) % n], d })); (top as any).armMark = mk;
   }
@@ -203,9 +205,11 @@ export function sleeveRim(c: Ctx, top: Top, end: number, th: number, inner: RGB 
   const e = top.sleeveEdge!, n = e.length - 1, depth = Math.min(0.05 * c.ph.H, (end - 0.26) * c.ph.uaLen * 0.6); c.b.weigh = c.w.upper;
   profile(c.b, [e], rimProf(th, depth), { up: true, closeShade: 0.14, close: i => { const phi = ((n / 2 + i) / n) * TAU; const s = end - depth * 1.5 / c.ph.uaLen; return armPoint(c, s, phi, c.ph.arm(s, phi) - 0.002); }, d: inner ? (d => ({ ...d, c: inner, u: PLAIN[0], v: PLAIN[1] })) : undefined });
 }
-export function hemRim(c: Ctx, top: Top, V: number, th: number, tuck = 0.004) {
+export function hemRim(c: Ctx, top: Top, V: number, th: number, tuck = 0.004) { hemBand(c, top, V, rimProf(th, 0.05 * c.ph.H), {}, tuck); }
+/** Any hem cross-section, shut against the body above it so nobody can look up inside the top. */
+export function hemBand(c: Ctx, top: Top, V: number, prof: Prof[], o: { start?: boolean; d?: (d: VD) => VD }, tuck = 0.004) {
   const { ph } = c, e = top.p.edge('hem'); c.b.weigh = c.w.hang(c.hem, c.w.upper); const uniq = [...new Set(e.flat().map(x => x.p))]; const g = top.p.grid; const thOf = new Map<number, number>(); for (let i = 0; i < g.nu; i++) thOf.set(g.at(i, 0), g.th[i]);
-  profile(c.b, e, rimProf(th, 0.05 * ph.H), { up: false, closeShade: 0.12, close: i => { const s = surf(ph.ring, V + 0.2, thOf.get(uniq[i])!); return [s.p[0] + s.n[0] * tuck, s.p[1], s.p[2] + s.n[2] * tuck]; } });
+  profile(c.b, e, prof, { ...o, up: false, closeShade: 0.12, closeOn: c.w.upper, close: i => { const s = surf(ph.ring, V + 0.2, thOf.get(uniq[i])!); return [s.p[0] + s.n[0] * tuck, s.p[1], s.p[2] + s.n[2] * tuck]; } });
 }
-export function neckBand(c: Ctx, top: Top, w: number, th: number, d: (d: VD) => VD, extra?: Prof[]) { c.b.weigh = c.w.upper; profile(c.b, top.p.edge('top'), extra ?? bandProf(w * 0.55, w * 0.45, th), { up: true, start: true, d: x => d(x) }); }
+export function neckBand(c: Ctx, top: Top, w: number, th: number, d: (d: VD) => VD, extra?: Prof[]) { c.b.weigh = top.on; profile(c.b, top.p.edge('top'), extra ?? bandProf(w * 0.55, w * 0.45, th), { up: true, start: true, d: x => d(x) }); }
 export { rgb, FAB, vd };

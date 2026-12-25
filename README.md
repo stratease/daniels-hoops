@@ -34,6 +34,16 @@ Keys can be changed in Settings. Gamepads work too: plug one in and press a butt
 **Modes:** 2 Players (1 on 1, or bots fill teams of 2 or 3), VS Bot, Co-op vs Bots, Family Tour, Practice.
 Winnings buy outfits and basketballs in The Closet.
 
+## Versions
+
+The number in front of the game's name is the version. Every version is a git tag, so an old one is never lost.
+
+    git tag -n                               # list all versions
+    npm run build:tag -- v1.0.0              # rebuild that version into releases/, without touching your files
+    npm run release -- 1.2.0 "What is new"   # check, build and tag a new version
+
+What changed in each one is in [CHANGELOG.md](CHANGELOG.md).
+
 ## Change it
 
     npm run dev        # http://localhost:5173

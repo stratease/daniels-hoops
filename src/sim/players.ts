@@ -339,6 +339,7 @@ function yawTo(w: World, p: Pl, m: number, mx: number, mz: number, h: Pl | null)
     if (s.t > s.dur * 0.6 && m > 0.2) t = Math.atan2(mx, mz); else t = p.trickYaw;
   } else if (stunned(p)) { p.yv = 0; return; }
   else if (s.action === 'jumper' || s.action === 'layup') { t = Math.atan2(rimX(p) - s.pos.x, -s.pos.z); rate = 20; }
+  else if (s.action === 'victory') { t = 0; rate = 5; }   // the winners turn to the camera
   else if (p.faceT > 0) { t = p.faceYaw; rate = 20; }
   else if (p.auto && !Number.isNaN(p.aFace) && sp < 1.2) t = p.aFace;
   else if (s.action === 'defend' && h) t = Math.atan2(h.s.pos.x - s.pos.x, h.s.pos.z - s.pos.z);

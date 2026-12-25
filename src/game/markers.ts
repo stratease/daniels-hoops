@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { TEAM_COLORS } from './teams';
 import type { MatchState } from '../core/types';
 
+const TEAM = TEAM_COLORS.map(c => new THREE.Color(c));
 const frag = `uniform vec3 col; uniform float human; uniform float t; uniform float fade; varying vec2 vUv;
 void main(){ vec2 p = vUv*2.0-1.0; float r = length(p); float a = atan(p.x, p.y);
  float ring = smoothstep(0.62,0.66,r)*(1.0-smoothstep(0.72,0.76,r));
@@ -24,11 +25,11 @@ export class Markers {
     }
   }
   update(s: MatchState | null, time: number, sizes: number[]) {
-    this.meshes.forEach((m, i) => {
-      const p = s?.players[i]; m.visible = !!p; if (!p) return;
+    for (let i = 0; i < this.meshes.length; i++) {
+      const m = this.meshes[i], p = s?.players[i]; m.visible = !!p; if (!p) continue;
       const u = m.material.uniforms, h = p.human !== null ? 1 : 0;
-      u.col.value.set(TEAM_COLORS[p.team]); u.human.value = h; u.t.value = time; u.fade.value = 0.95 / (1 + p.pos.y * 1.2);
+      u.col.value.copy(TEAM[p.team]); u.human.value = h; u.t.value = time; u.fade.value = 0.95 / (1 + p.pos.y * 1.2);
       m.position.set(p.pos.x, 0.012, p.pos.z); m.scale.setScalar(sizes[i] * (h ? 1.25 : 1)); m.rotation.y = p.yaw;
-    });
+    }
   }
 }
