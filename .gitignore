@@ -1,0 +1,41 @@
+# dependencies and output (rebuild with: npm ci && npm run build)
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+*.zip
+
+# PRIVATE: family photos and videos. Never commit these.
+inspiration/
+# The game draws everything in code and ships no image, video or sound files, so any of these is a photo or a
+# test screenshot that does not belong in git. If the game ever needs a real asset, add it on purpose: git add -f <file>
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.gif
+*.heic
+*.heif
+*.mp4
+*.mov
+*.webm
+*.m4a
+*.mp3
+*.wav
+.shots/
+
+# secrets and local settings
+.env
+.env.*
+*.pem
+*.key
+.claude/worktrees/
+.claude/settings.local.json
+
+# editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.Zone.Identifier

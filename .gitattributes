@@ -1,0 +1,4 @@
+# Same bytes on Windows, macOS and Linux, so every clone builds the same file
+* text=auto eol=lf
+src/game/portraits.baked.ts linguist-generated=true -diff
+package-lock.json linguist-generated=true
